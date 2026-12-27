@@ -87,12 +87,82 @@ local function worn(index)
   return link and readItem(link, call(C_TooltipInfo.GetInventoryItem, "player", index))
 end
 
+-- Prices in copper for one item, seen while the player uses the auction house. This only listens: it never searches, buys, or sells.
+-- They are kept for each realm and faction in CharacterSnapshotDB.prices: "<item>:<suffix>" = { price, time, how many were for sale }
+local MOST_RESULTS = 500
+local KEEP_PRICES = 21 * 86400
+
+local function market()
+  local db = CharacterSnapshotDB
+  if type(db) ~= "table" then return nil end
+  local name = (call(GetRealmName) or "") .. " " .. (call(UnitFactionGroup, "player") or "")
+  db.prices = db.prices or {}
+  if not db.prices[name] then db.prices[name] = {} end
+  return db.prices[name]
+end
+
+local function sawPrice(id, suffix, price, count)
+  if hidden(id) or hidden(suffix) or hidden(price) or hidden(count) then return end
+  local all = market()
+  if all and id and price and price > 0 then all[id .. ":" .. (suffix or 0)] = { price, GetServerTime(), count or 1 } end
+end
+
+local function sawResults(all)
+  -- A longer list only repeats what came in pieces before.
+  if type(all) ~= "table" or #all > MOST_RESULTS then return end
+  for _, one in ipairs(all) do
+    if one.itemKey then sawPrice(one.itemKey.itemID, one.itemKey.itemSuffix, one.minPrice, one.totalQuantity) end
+  end
+end
+
+local LISTEN = {
+  AUCTION_HOUSE_BROWSE_RESULTS_UPDATED = function() sawResults(call(C_AuctionHouse.GetBrowseResults)) end,
+  AUCTION_HOUSE_BROWSE_RESULTS_ADDED = sawResults,
+  COMMODITY_SEARCH_RESULTS_UPDATED = function(id)
+    local first = call(C_AuctionHouse.GetCommoditySearchResultInfo, id, 1)
+    if first then sawPrice(id, 0, first.unitPrice, first.quantity) end
+  end,
+  ITEM_SEARCH_RESULTS_UPDATED = function(key)
+    local first = call(C_AuctionHouse.GetItemSearchResultInfo, key, 1)
+    if first then sawPrice(key.itemID, key.itemSuffix, first.buyoutAmount, first.quantity) end
+  end,
+  -- Old prices only take up room.
+  AUCTION_HOUSE_CLOSED = function()
+    local all = market() or {}
+    for key, seen in pairs(all) do
+      if GetServerTime() - seen[2] > KEEP_PRICES then all[key] = nil end
+    end
+  end,
+}
+local listener = CreateFrame("Frame")
+for event in pairs(LISTEN) do pcall(listener.RegisterEvent, listener, event) end
+listener:SetScript("OnEvent", function(_, event, ...) pcall(LISTEN[event], ...) end)
+
+-- What a vendor pays, and the lowest price in the auction house, both for one piece. The addon Auctionator knows more prices, if the player has it.
+local function prices(id, link)
+  local found = { vendor = (select(11, call(C_Item.GetItemInfo, link))) }
+  local all = market()
+  local seen = all and all[id .. ":" .. (link:match("item:%d*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:(%-?%d+)") or 0)]
+  if seen then found.auction, found.at, found.forSale = seen[1], seen[2], seen[3] end
+  local other = Auctionator and Auctionator.API and Auctionator.API.v1
+  if other then
+    local price = call(other.GetAuctionPriceByItemLink, "CharacterSnapshot", link)
+    local days = price and call(other.GetAuctionAgeByItemLink, "CharacterSnapshot", link)
+    if price and days and (not found.at or found.at < GetServerTime() - days * 86400 - 86400) then
+      found.auction, found.at, found.forSale = price, GetServerTime() - days * 86400, nil
+    end
+  end
+  return found
+end
+
 local function carried(bag, slot)
   local info = call(C_Container.GetContainerItemInfo, bag, slot)
   local link = info and info.hyperlink
   local item = link and readItem(link, call(C_TooltipInfo.GetBagItem, bag, slot))
   if item then
     item.count = info.stackCount
+    item.bound = info.isBound or false
+    item.prices = prices(item.id, link)
     item.bag = bag
   end
   return item
@@ -266,17 +336,21 @@ end
 -- Like tostring, which fails when a function of the game gives nothing at all instead of nil.
 local function text(value) return tostring(value) end
 
--- A short text that changes when something worth storing changed. Stacks that grow or shrink don't count.
+-- A short text that changes when something worth storing changed. Stacks count too, but not arrows and bullets.
 function ns.signature()
-  local all, carriedIds = {}, {}
+  local all, ids, counts = {}, {}, {}
   for index = 0, 19 do all[#all + 1] = text(call(GetInventoryItemLink, "player", index)) end
-  eachPlace(function(bag, slot) carriedIds[#carriedIds + 1] = text(call(C_Container.GetContainerItemID, bag, slot) or "") end)
-  table.sort(carriedIds)
-  local before
-  for _, id in ipairs(carriedIds) do
-    if id ~= before then all[#all + 1] = id end
-    before = id
-  end
+  eachPlace(function(bag, slot)
+    local info = call(C_Container.GetContainerItemInfo, bag, slot)
+    local id = info and info.itemID
+    if not id or hidden(id) then return end
+    if not counts[id] then ids[#ids + 1] = id end
+    -- Every shot changes how many arrows there are.
+    local isAmmo = select(6, call(C_Item.GetItemInfoInstant, id)) == Enum.ItemClass.Projectile
+    counts[id] = isAmmo and 1 or (counts[id] or 0) + (info.stackCount or 1)
+  end)
+  table.sort(ids)
+  for _, id in ipairs(ids) do all[#all + 1] = id .. "x" .. counts[id] end
   for index = 1, call(C_QuestLog.GetNumQuestLogEntries) or 0 do
     local info = call(C_QuestLog.GetInfo, index)
     if info and not info.isHeader then all[#all + 1] = info.questID .. text(call(C_QuestLog.IsComplete, info.questID)) end

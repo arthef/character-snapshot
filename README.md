@@ -2,12 +2,13 @@
 
 A small addon for World of Warcraft Forever. It stores your character in a file, so that programs outside the game can read it: gear, bags,
 talents, skills, quests, stats, and where you are. It works for any program, needs no other addon, and sends nothing anywhere.
+It also remembers prices you see in the auction house. It only listens there: it never searches, buys, or sells.
 
 ## Use
 
 Copy the folder `CharacterSnapshot` into `World of Warcraft/_forever_/Interface/AddOns`, and type `/reload`.
 
-- It stores your character by itself: a few seconds after you enter a new place, and at most once a minute when your gear, bags, talents, or quests change. Never in
+- It stores your character by itself: a few seconds after you enter a new place, and at most once a minute when your gear, bags, talents, or quests change (arrows and bullets don't count). Never in
   combat. `/snapshot auto` turns this off or on.
 - Or press **Store character** on the screen. No reload is needed. Drag the button to move it.
 - A key can be set under Key Bindings, AddOns.
@@ -38,7 +39,7 @@ A snapshot is one JSON text in UTF-8. It is in two places. Take the one with the
 | `place` | Zone, part of the zone, map, and position in percent. In a dungeon or raid also `instance`, and `kind` is `party` or `raid` |
 | `stats` | Numbers of the character with its gear and buffs. The game may hide them in combat |
 | `gear` | Items by place: `head`, `finger1`, `main hand`, … |
-| `bags` | Items with `count` and `bag` |
+| `bags` | Items with `count`, `bag`, `bound`, and `prices` in copper for one piece: `vendor`, and `auction` with the time `at` when it was seen, and sometimes how many were `forSale`. A price from the addon Auctionator is taken when it is newer. Its time is only right to the day |
 | `lookedAt` | The last items the player pointed at, the newest first |
 | `talents`, `skills`, `quests` | Lists |
 | `automatic`, `lastWork` | Whether it was stored without the button, and how many milliseconds the last one took: the longest frame and all together |
