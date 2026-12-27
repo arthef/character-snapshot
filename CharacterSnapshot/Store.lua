@@ -7,9 +7,9 @@ local _, ns = ...
 
 local MARK = "CHARACTERSNAPSHOT"
 local PART = 900
--- The game keeps lines in memory until there are about 100 KB. Filler lines push a snapshot out to the disk.
+-- The game keeps lines in memory until there are 150 KB. So after a snapshot as many bytes of filler lines push it out to the disk.
 local FILLER = MARK .. " filler " .. string.rep(".", 3900)
-local FILLERS = 26
+local FILLERS = 40
 -- Milliseconds of work in one frame.
 local BUDGET = 1.5
 

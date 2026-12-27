@@ -14,7 +14,7 @@ Copy the folder `CharacterSnapshot` into `World of Warcraft/_forever_/Interface/
 - `/snapshot` does the same as the button, and `/snapshot button` hides or shows it.
 - The last eight items you pointed at are stored too, such as a quest reward or an item of a vendor.
 
-The work is split into steps of about 1.5 milliseconds in each frame, so that the game does not stutter. One snapshot adds about 130 KB to the log.
+The work is split into steps of about 1.5 milliseconds in each frame, so that the game does not stutter. One snapshot adds about 180 KB to the log.
 
 ## For programs
 
@@ -24,7 +24,7 @@ A snapshot is one JSON text in UTF-8. It is in two places. Take the one with the
 
        12/27 13:42:13.336  [N][Lua] CHARACTERSNAPSHOT <at> <part>/<parts> <piece>
 
-   Lines with `CHARACTERSNAPSHOT filler` can be skipped. The game keeps new lines in memory until there are about 100 KB, and the filler pushes them out.
+   Lines with `CHARACTERSNAPSHOT filler` can be skipped. The game keeps new lines in memory until there are 150 KB, and the filler pushes them out.
    The game empties the log when it starts.
 2. `_forever_/WTF/Account/<account>/SavedVariables/CharacterSnapshot.lua`, after a logout, a reload, or the end of the game. The last snapshot of each
    character is a text in `CharacterSnapshotDB.snapshots`.
