@@ -87,7 +87,7 @@ function ns.store(automatic, finished)
   if running then return end
   running, longest, total = finished or function() end, 0, 0
   local add = function(step) steps[#steps + 1] = step end
-  ns.collect(add, function(name, at, text)
+  local ok, problem = pcall(ns.collect, add, function(name, at, text)
     CharacterSnapshotDB.snapshots = CharacterSnapshotDB.snapshots or {}
     CharacterSnapshotDB.snapshots[name] = text
     if not (C_Log and C_Log.LogMessage) then return end
@@ -96,7 +96,12 @@ function ns.store(automatic, finished)
       add(function() C_Log.LogMessage(string.format("%s %d %d/%d %s", MARK, at, i, #all, part)) end)
     end
     for _ = 1, FILLERS do add(function() C_Log.LogMessage(FILLER) end) end
-  end, { automatic = automatic, lastWork = CharacterSnapshotDB.work })
+  end, { automatic = automatic, lastWork = CharacterSnapshotDB.work, watch = CharacterSnapshotDB.watch })
+  if not ok then
+    -- Or nothing would ever be stored again.
+    steps, running = {}, nil
+    error(problem, 0)
+  end
   worker:Show()
 end
 

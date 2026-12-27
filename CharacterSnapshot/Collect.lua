@@ -263,11 +263,14 @@ function ns.load()
   return missing
 end
 
+-- Like tostring, which fails when a function of the game gives nothing at all instead of nil.
+local function text(value) return tostring(value) end
+
 -- A short text that changes when something worth storing changed. Stacks that grow or shrink don't count.
 function ns.signature()
   local all, carriedIds = {}, {}
-  for index = 0, 19 do all[#all + 1] = tostring(call(GetInventoryItemLink, "player", index)) end
-  eachPlace(function(bag, slot) carriedIds[#carriedIds + 1] = tostring(call(C_Container.GetContainerItemID, bag, slot) or "") end)
+  for index = 0, 19 do all[#all + 1] = text(call(GetInventoryItemLink, "player", index)) end
+  eachPlace(function(bag, slot) carriedIds[#carriedIds + 1] = text(call(C_Container.GetContainerItemID, bag, slot) or "") end)
   table.sort(carriedIds)
   local before
   for _, id in ipairs(carriedIds) do
@@ -276,11 +279,11 @@ function ns.signature()
   end
   for index = 1, call(C_QuestLog.GetNumQuestLogEntries) or 0 do
     local info = call(C_QuestLog.GetInfo, index)
-    if info and not info.isHeader then all[#all + 1] = info.questID .. tostring(call(C_QuestLog.IsComplete, info.questID)) end
+    if info and not info.isHeader then all[#all + 1] = info.questID .. text(call(C_QuestLog.IsComplete, info.questID)) end
   end
-  all[#all + 1] = tostring(call(UnitLevel, "player"))
-  all[#all + 1] = tostring(call(GetRealZoneText))
-  all[#all + 1] = tostring((call(GetInstanceInfo)))
+  all[#all + 1] = text(call(UnitLevel, "player"))
+  all[#all + 1] = text(call(GetRealZoneText))
+  all[#all + 1] = text((call(GetInstanceInfo)))
   return table.concat(all, " ")
 end
 
