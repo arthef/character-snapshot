@@ -149,7 +149,7 @@ local function prices(id, link)
     local price = call(other.GetAuctionPriceByItemLink, "CharacterSnapshot", link)
     local days = price and call(other.GetAuctionAgeByItemLink, "CharacterSnapshot", link)
     if price and days and (not found.at or found.at < GetServerTime() - days * 86400 - 86400) then
-      found.auction, found.at, found.forSale = price, GetServerTime() - days * 86400, nil
+      found.auction, found.at, found.forSale, found.from = price, GetServerTime() - days * 86400, nil, "Auctionator"
     end
   end
   return found

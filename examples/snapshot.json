@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "at": 1798400000,
+  "game": "1.60.1.71619",
+  "language": "enUS",
+  "inCombat": false,
+  "automatic": true,
+  "lastWork": {
+    "longest": 1.8,
+    "total": 21.4
+  },
+  "character": {
+    "name": "Examplo",
+    "class": "Hunter",
+    "classId": "HUNTER",
+    "race": "Dwarf",
+    "faction": "Alliance",
+    "level": 20,
+    "xp": 1200,
+    "xpMax": 23200,
+    "money": 12345
+  },
+  "place": {
+    "zone": "Loch Modan",
+    "part": "Thelsamar",
+    "map": "Loch Modan",
+    "mapId": 1432,
+    "x": 35.1,
+    "y": 48.6,
+    "kind": "none"
+  },
+  "stats": {
+    "agility": 58,
+    "stamina": 41,
+    "armor": 412,
+    "rangedAttackPower": 156
+  },
+  "gear": {
+    "chest": {
+      "id": 2041,
+      "item": "item:2041",
+      "name": "Tunic of Westfall",
+      "quality": 3,
+      "level": 24,
+      "needsLevel": 0,
+      "type": "Armor",
+      "subtype": "Leather",
+      "slot": "INVTYPE_CHEST",
+      "stats": {
+        "RESISTANCE0_NAME": 92,
+        "ITEM_MOD_AGILITY_SHORT": 11,
+        "ITEM_MOD_STAMINA_SHORT": 5
+      },
+      "tooltip": [
+        "Tunic of Westfall",
+        "Soulbound",
+        "Chest  Leather",
+        "92 Armor",
+        "+11 Agility",
+        "+5 Stamina"
+      ]
+    }
+  },
+  "bags": [
+    {
+      "id": 2771,
+      "item": "item:2771",
+      "name": "Tin Ore",
+      "quality": 1,
+      "level": 15,
+      "type": "Trade Goods",
+      "subtype": "Metal & Stone",
+      "count": 14,
+      "bag": 1,
+      "bound": false,
+      "prices": {
+        "vendor": 25,
+        "auction": 150,
+        "at": 1798396400,
+        "forSale": 320
+      }
+    }
+  ],
+  "talents": [
+    {
+      "name": "Improved Aspect of the Hawk",
+      "spell": 19552,
+      "rank": 5,
+      "max": 5
+    }
+  ],
+  "skills": [
+    {
+      "name": "Mining",
+      "group": "Professions",
+      "rank": 105,
+      "max": 150
+    }
+  ],
+  "quests": [
+    {
+      "id": 1,
+      "name": "An Example Quest",
+      "level": 20,
+      "zone": "Loch Modan",
+      "done": false,
+      "goals": [
+        {
+          "text": "3/8 Example Pelt",
+          "done": false
+        }
+      ]
+    }
+  ],
+  "lookedAt": []
+}

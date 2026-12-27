@@ -1,7 +1,12 @@
 ## Interface: 16001
 ## Title: Character Snapshot
 ## Notes: Stores your gear, bags, talents, and quests in a file that other programs can read. It does so by itself when they change, or with a button.
-## Version: 0.3.0
+## Version: 1.0.0
+## Author: arthef
+## Category: Data Export
+## OptionalDeps: Auctionator
+## X-License: MIT
+## X-Website: https://github.com/arthef/character-snapshot
 ## IconTexture: Interface\Icons\INV_Misc_Note_01
 ## SavedVariables: CharacterSnapshotDB
 

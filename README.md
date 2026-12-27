@@ -4,9 +4,15 @@ A small addon for World of Warcraft Forever. It stores your character in a file,
 talents, skills, quests, stats, and where you are. It works for any program, needs no other addon, and sends nothing anywhere.
 It also remembers prices you see in the auction house. It only listens there: it never searches, buys, or sells.
 
-## Use
+## Install
 
-Copy the folder `CharacterSnapshot` into `World of Warcraft/_forever_/Interface/AddOns`, and type `/reload`.
+1. Download this repository, or a zip file from its releases.
+2. Copy the folder `CharacterSnapshot` into `World of Warcraft/_forever_/Interface/AddOns`.
+3. Start the game, or type `/reload` if it is running.
+
+It is made for and tested with WoW Forever 1.60.1 (interface 16001).
+
+## Use
 
 - It stores your character by itself: a few seconds after you enter a new place, and at most once a minute when your gear, bags, talents, or quests change (arrows and bullets don't count). Never in
   combat. `/snapshot auto` turns this off or on.
@@ -15,9 +21,17 @@ Copy the folder `CharacterSnapshot` into `World of Warcraft/_forever_/Interface/
 - `/snapshot` does the same as the button, and `/snapshot button` hides or shows it.
 - The last eight items you pointed at are stored too, such as a quest reward or an item of a vendor.
 
-The work is split into steps of about 1.5 milliseconds in each frame, so that the game does not stutter. One snapshot adds about 180 KB to the log.
+The work is split into steps of about 2 milliseconds in each frame, so that the game does not stutter. One snapshot adds about 190 KB
+to the log, so an hour of play adds 11 MB at most. The game empties the log when it starts.
+
+## Privacy
+
+Everything stays on your computer. An addon can't use the internet, and this one only writes to two files of the game. They hold the name of your character and what it owns, so look
+at them before you give them to somebody. Other programs on your computer can read them, which is what this addon is for.
 
 ## For programs
+
+[`examples/read_snapshot.py`](examples/read_snapshot.py) prints the newest snapshot, and [`examples/snapshot.json`](examples/snapshot.json) shows what one looks like.
 
 A snapshot is one JSON text in UTF-8. It is in two places. Take the one with the highest `at`.
 
@@ -39,11 +53,16 @@ A snapshot is one JSON text in UTF-8. It is in two places. Take the one with the
 | `place` | Zone, part of the zone, map, and position in percent. In a dungeon or raid also `instance`, and `kind` is `party` or `raid` |
 | `stats` | Numbers of the character with its gear and buffs. The game may hide them in combat |
 | `gear` | Items by place: `head`, `finger1`, `main hand`, … |
-| `bags` | Items with `count`, `bag`, `bound`, and `prices` in copper for one piece: `vendor`, and `auction` with the time `at` when it was seen, and sometimes how many were `forSale`. A price from the addon Auctionator is taken when it is newer. Its time is only right to the day |
+| `bags` | Items with `count`, `bag`, `bound`, and `prices` in copper for one piece: `vendor`, and `auction` with the time `at` when it was seen, and sometimes how many were `forSale`. A price from the addon Auctionator is taken when it is newer. Then `from` is `Auctionator`, and its time is only right to the day |
 | `lookedAt` | The last items the player pointed at, the newest first |
 | `talents`, `skills`, `quests` | Lists |
 | `automatic`, `lastWork` | Whether it was stored without the button, and how many milliseconds the last one took: the longest frame and all together |
 | `problems` | Only there when a part could not be read |
+| `watch` | What storing by itself did since the last login or reload, to find mistakes |
 
 An item has `id`, `item` (the item string of the game), `name`, `quality`, `level`, `type`, and `subtype`. One that can be worn also has `slot`, `stats`, the lines of its
 `tooltip`, and `lacks`, the lines in red: what this character lacks to use it. An empty list and an empty object are both written as `[]`.
+
+## License
+
+MIT, see [LICENSE](LICENSE). World of Warcraft belongs to Blizzard Entertainment, which has nothing to do with this addon.
