@@ -1,16 +1,20 @@
 # Character Snapshot
 
 A small addon for World of Warcraft Forever. It stores your character in a file, so that programs outside the game can read it: gear, bags,
-talents, skills, quests, stats, and the last items you pointed at. It works for any program, needs no other addon, and sends nothing anywhere.
+talents, skills, quests, stats, and where you are. It works for any program, needs no other addon, and sends nothing anywhere.
 
 ## Use
 
 Copy the folder `CharacterSnapshot` into `World of Warcraft/_forever_/Interface/AddOns`, and type `/reload`.
 
-- Press **Store character** on the screen. No reload is needed. Drag the button to move it.
-- Or set a key under Key Bindings, AddOns, so the mouse can stay on an item.
+- It stores your character by itself: a few seconds after you enter a new place, and at most once a minute when your gear, bags, talents, or quests change. Never in
+  combat. `/snapshot auto` turns this off or on.
+- Or press **Store character** on the screen. No reload is needed. Drag the button to move it.
+- A key can be set under Key Bindings, AddOns.
 - `/snapshot` does the same as the button, and `/snapshot button` hides or shows it.
-- To compare something you don't own, such as a quest reward, point at it first. The last eight items are stored.
+- The last eight items you pointed at are stored too, such as a quest reward or an item of a vendor.
+
+The work is split into steps of about 1.5 milliseconds in each frame, so that the game does not stutter. One snapshot adds about 130 KB to the log.
 
 ## For programs
 
@@ -30,12 +34,14 @@ A snapshot is one JSON text in UTF-8. It is in two places. Take the one with the
 | `format` | 1. It grows when a program would have to change |
 | `at` | Time of the snapshot, in seconds since 1970 |
 | `game`, `language`, `inCombat` | Version of the game, language of all texts, and whether some values may be missing |
-| `character` | Name, class, race, level, experience, money in copper, zone |
+| `character` | Name, class, race, level, experience, money in copper |
+| `place` | Zone, part of the zone, map, and position in percent. In a dungeon or raid also `instance`, and `kind` is `party` or `raid` |
 | `stats` | Numbers of the character with its gear and buffs. The game may hide them in combat |
 | `gear` | Items by place: `head`, `finger1`, `main hand`, … |
 | `bags` | Items with `count` and `bag` |
 | `lookedAt` | The last items the player pointed at, the newest first |
 | `talents`, `skills`, `quests` | Lists |
+| `automatic`, `lastWork` | Whether it was stored without the button, and how many milliseconds the last one took: the longest frame and all together |
 | `problems` | Only there when a part could not be read |
 
 An item has `id`, `item` (the item string of the game), `name`, `quality`, `level`, `type`, and `subtype`. One that can be worn also has `slot`, `stats`, the lines of its

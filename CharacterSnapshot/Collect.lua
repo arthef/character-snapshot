@@ -82,31 +82,20 @@ local function readItem(link, data)
   return item
 end
 
-local function gear()
-  local all = {}
-  for index = 0, 19 do
-    local link = call(GetInventoryItemLink, "player", index)
-    local item = link and readItem(link, call(C_TooltipInfo.GetInventoryItem, "player", index))
-    if item then all[SLOTS[index]] = item end
-  end
-  return all
+local function worn(index)
+  local link = call(GetInventoryItemLink, "player", index)
+  return link and readItem(link, call(C_TooltipInfo.GetInventoryItem, "player", index))
 end
 
-local function bags()
-  local all = {}
-  for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
-    for slot = 1, call(C_Container.GetContainerNumSlots, bag) or 0 do
-      local info = call(C_Container.GetContainerItemInfo, bag, slot)
-      local link = info and info.hyperlink
-      local item = link and readItem(link, call(C_TooltipInfo.GetBagItem, bag, slot))
-      if item then
-        item.count = info.stackCount
-        item.bag = bag
-        all[#all + 1] = item
-      end
-    end
+local function carried(bag, slot)
+  local info = call(C_Container.GetContainerItemInfo, bag, slot)
+  local link = info and info.hyperlink
+  local item = link and readItem(link, call(C_TooltipInfo.GetBagItem, bag, slot))
+  if item then
+    item.count = info.stackCount
+    item.bag = bag
   end
-  return all
+  return item
 end
 
 local function talents()
@@ -190,10 +179,25 @@ end
 local function who()
   local class, classId = call(UnitClass, "player")
   local race = call(UnitRace, "player")
+  local realm = call(GetRealmName)
   return {
-    name = call(UnitName, "player"), realm = call(GetRealmName), class = class, classId = classId, race = race,
+    name = call(UnitName, "player"), realm = realm ~= "" and realm or nil, class = class, classId = classId, race = race,
     faction = call(UnitFactionGroup, "player"), level = call(UnitLevel, "player"), xp = call(UnitXP, "player"), xpMax = call(UnitXPMax, "player"),
-    money = call(GetMoney), zone = call(GetRealZoneText), place = call(GetSubZoneText),
+    money = call(GetMoney),
+  }
+end
+
+-- `kind` is "none" outside, and "party", "raid", "pvp", or "arena" inside.
+local function place()
+  local name, kind, _, difficulty, _, _, _, id = call(GetInstanceInfo)
+  local map = call(C_Map.GetBestMapForUnit, "player")
+  local info = map and call(C_Map.GetMapInfo, map)
+  local at = map and call(C_Map.GetPlayerMapPosition, map, "player")
+  local x, y
+  if at then x, y = call(at.GetXY, at) end
+  return {
+    zone = call(GetRealZoneText), part = plain(call(GetSubZoneText)), map = info and info.name, mapId = map, x = x and x * 100, y = y and y * 100,
+    kind = kind, instance = kind ~= "none" and name or nil, instanceId = kind ~= "none" and id or nil, difficulty = kind ~= "none" and plain(difficulty) or nil,
   }
 end
 
@@ -236,6 +240,15 @@ local function lookedAt()
   return all
 end
 
+local LAST_BAG = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
+
+-- Calls `fn` with each place in the bags.
+local function eachPlace(fn)
+  for bag = 0, LAST_BAG do
+    for slot = 1, call(C_Container.GetContainerNumSlots, bag) or 0 do fn(bag, slot) end
+  end
+end
+
 -- Asks for items the game has not loaded yet, and says how many are missing.
 function ns.load()
   local missing = 0
@@ -246,25 +259,66 @@ function ns.load()
     end
   end
   for index = 0, 19 do check(call(GetInventoryItemID, "player", index)) end
-  for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
-    for slot = 1, call(C_Container.GetContainerNumSlots, bag) or 0 do check(call(C_Container.GetContainerItemID, bag, slot)) end
-  end
+  eachPlace(function(bag, slot) check(call(C_Container.GetContainerItemID, bag, slot)) end)
   return missing
 end
 
-function ns.collect()
-  local version, build = call(GetBuildInfo)
-  local all = { format = 1, at = GetServerTime(), game = version and (version .. "." .. build), language = GetLocale(), inCombat = call(InCombatLockdown) or false }
-  local problems = {}
-  local parts = { character = who, stats = stats, gear = gear, bags = bags, talents = talents, skills = skills, quests = quests, lookedAt = lookedAt }
-  for name, read in pairs(parts) do
-    local ok, result = pcall(read)
-    if ok then
-      all[name] = result
-    else
-      problems[#problems + 1] = name .. ": " .. (hidden(result) and "hidden" or tostring(result))
-    end
+-- A short text that changes when something worth storing changed. Stacks that grow or shrink don't count.
+function ns.signature()
+  local all, carriedIds = {}, {}
+  for index = 0, 19 do all[#all + 1] = tostring(call(GetInventoryItemLink, "player", index)) end
+  eachPlace(function(bag, slot) carriedIds[#carriedIds + 1] = tostring(call(C_Container.GetContainerItemID, bag, slot) or "") end)
+  table.sort(carriedIds)
+  local before
+  for _, id in ipairs(carriedIds) do
+    if id ~= before then all[#all + 1] = id end
+    before = id
   end
-  if #problems > 0 then all.problems = problems end
-  return all
+  for index = 1, call(C_QuestLog.GetNumQuestLogEntries) or 0 do
+    local info = call(C_QuestLog.GetInfo, index)
+    if info and not info.isHeader then all[#all + 1] = info.questID .. tostring(call(C_QuestLog.IsComplete, info.questID)) end
+  end
+  all[#all + 1] = tostring(call(UnitLevel, "player"))
+  all[#all + 1] = tostring(call(GetRealZoneText))
+  all[#all + 1] = tostring((call(GetInstanceInfo)))
+  return table.concat(all, " ")
+end
+
+-- Gives the work to `add` in small steps, so that the game never waits for all of it. `done` gets the name of the character and the JSON.
+function ns.collect(add, done, extra)
+  local version, build = call(GetBuildInfo)
+  local gear, bags, parts, problems, name = {}, {}, {}, {}, nil
+  local function step(what, fn)
+    add(function()
+      local ok, problem = pcall(fn)
+      if not ok then problems[#problems + 1] = what .. ": " .. (hidden(problem) and "hidden" or tostring(problem)) end
+    end)
+  end
+  for index = 0, 19 do
+    step("gear", function()
+      local item = worn(index)
+      if item then gear[#gear + 1] = ns.json(SLOTS[index]) .. ":" .. ns.json(item) end
+    end)
+  end
+  eachPlace(function(bag, slot)
+    step("bags", function()
+      local item = carried(bag, slot)
+      if item then bags[#bags + 1] = ns.json(item) end
+    end)
+  end)
+  for what, read in pairs({ character = who, place = place, stats = stats, talents = talents, skills = skills, quests = quests, lookedAt = lookedAt }) do
+    step(what, function()
+      local result = read()
+      if what == "character" then name = (result.name or "?") .. "-" .. (result.realm or "?") end
+      parts[#parts + 1] = ns.json(what) .. ":" .. ns.json(result)
+    end)
+  end
+  add(function()
+    local first = { format = 1, at = GetServerTime(), game = version and (version .. "." .. build), language = GetLocale(), inCombat = call(InCombatLockdown) or false }
+    for key, value in pairs(extra) do first[key] = value end
+    if #problems > 0 then first.problems = problems end
+    parts[#parts + 1] = '"gear":{' .. table.concat(gear, ",") .. "}"
+    parts[#parts + 1] = '"bags":[' .. table.concat(bags, ",") .. "]"
+    done(name or "?", first.at, ns.json(first):sub(1, -2) .. "," .. table.concat(parts, ",") .. "}")
+  end)
 end

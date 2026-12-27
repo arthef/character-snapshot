@@ -17,19 +17,21 @@ button:RegisterForDrag("LeftButton")
 local busy = false
 
 local function store(tries)
+  button:SetText("Reading...")
   if tries > 0 and ns.load() > 0 then
-    button:SetText("Reading...")
     C_Timer.After(0.4, function() store(tries - 1) end)
     return
   end
-  local ok, written = pcall(ns.store)
-  if not ok then
-    print("Character Snapshot: " .. tostring(written))
-  elseif not written then
-    print("Character Snapshot: This version of the game has no log for addons. The data is stored at the next logout or /reload.")
+  if ns.busy() then
+    -- It is just being stored by itself.
+    C_Timer.After(0.4, function() store(tries) end)
+    return
   end
-  button:SetText(ok and "Stored " .. date("%H:%M:%S") or "Not stored")
-  busy = false
+  ns.store(false, function()
+    if not ns.canLog then print("Character Snapshot: This version of the game has no log for addons. The data reaches the disk at the next logout or /reload.") end
+    button:SetText("Stored " .. date("%H:%M:%S"))
+    busy = false
+  end)
 end
 
 function CharacterSnapshot_Store()
@@ -48,8 +50,8 @@ end)
 button:SetScript("OnEnter", function(self)
   GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
   GameTooltip:SetText(LABEL)
-  GameTooltip:AddLine("Stores gear, bags, talents, and quests for other programs, with the last items you pointed at.", 1, 1, 1, true)
-  GameTooltip:AddLine("Drag to move. /snapshot button hides or shows it. A key can be set in the key bindings, under AddOns.", 0.7, 0.7, 0.7, true)
+  GameTooltip:AddLine("Stores gear, bags, talents, quests, and your place for other programs. It also happens by itself when they change.", 1, 1, 1, true)
+  GameTooltip:AddLine("Drag to move. /snapshot button hides or shows it. /snapshot auto turns storing by itself off or on.", 0.7, 0.7, 0.7, true)
   GameTooltip:Show()
 end)
 button:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -67,6 +69,11 @@ end)
 
 SLASH_CHARACTERSNAPSHOT1 = "/snapshot"
 SlashCmdList.CHARACTERSNAPSHOT = function(words)
+  if words:lower():match("auto") then
+    CharacterSnapshotDB.manual = not CharacterSnapshotDB.manual
+    print("Character Snapshot: Storing by itself is " .. (CharacterSnapshotDB.manual and "off." or "on."))
+    return
+  end
   if words:lower():match("button") then
     CharacterSnapshotDB.button = CharacterSnapshotDB.button or {}
     CharacterSnapshotDB.button.hidden = button:IsShown()

@@ -1,10 +1,11 @@
 ## Interface: 16001
 ## Title: Character Snapshot
-## Notes: Stores your gear, bags, talents, and quests in a file that other programs can read. Press the button or a key to store them.
-## Version: 0.1.0
+## Notes: Stores your gear, bags, talents, and quests in a file that other programs can read. It does so by itself when they change, or with a button.
+## Version: 0.2.0
 ## IconTexture: Interface\Icons\INV_Misc_Note_01
 ## SavedVariables: CharacterSnapshotDB
 
 Collect.lua
 Store.lua
 Button.lua
+Auto.lua

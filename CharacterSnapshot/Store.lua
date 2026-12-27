@@ -1,15 +1,17 @@
 -- Writes a snapshot as JSON to the log of the game, Logs/General.log, where other programs can read it at once.
 -- The same text is a saved variable, which the game writes at the next logout or reload. The log is emptied at each start of the game.
 --
+-- The character is read and written in small steps over several frames, so that the game does not stutter.
 -- One snapshot is several lines: CHARACTERSNAPSHOT <time> <part>/<parts> <text>
 local _, ns = ...
 
 local MARK = "CHARACTERSNAPSHOT"
 local PART = 900
--- The game keeps lines in memory until there are many. Filler lines push a snapshot out to the disk.
+-- The game keeps lines in memory until there are about 100 KB. Filler lines push a snapshot out to the disk.
 local FILLER = MARK .. " filler " .. string.rep(".", 3900)
-local FILLERS = 32
-local AT_ONCE = 8
+local FILLERS = 26
+-- Milliseconds of work in one frame.
+local BUDGET = 1.5
 
 local ESCAPES = { ['"'] = '\\"', ["\\"] = "\\\\", ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t" }
 
@@ -52,22 +54,50 @@ local function parts(text)
   return all
 end
 
-local function fill(left)
-  for _ = 1, math.min(left, AT_ONCE) do C_Log.LogMessage(FILLER) end
-  if left > AT_ONCE then C_Timer.After(0, function() fill(left - AT_ONCE) end) end
+local steps, longest, total, running = {}, 0, 0, nil
+
+-- Does a few steps in each frame.
+local worker = CreateFrame("Frame")
+worker:Hide()
+worker:SetScript("OnUpdate", function(self)
+  local began = debugprofilestop()
+  local took
+  repeat
+    local step = table.remove(steps, 1)
+    if step then
+      local ok, problem = pcall(step)
+      if not ok then print("Character Snapshot: " .. tostring(problem)) end
+    end
+    took = debugprofilestop() - began
+  until #steps == 0 or took > BUDGET
+  longest, total = math.max(longest, took), total + took
+  if #steps == 0 then
+    self:Hide()
+    local finished = running
+    running = nil
+    CharacterSnapshotDB.work = { longest = longest, total = total }
+    if finished then finished() end
+  end
+end)
+
+function ns.busy() return running ~= nil end
+
+-- Stores the character within a second or so, and then calls `finished`.
+function ns.store(automatic, finished)
+  if running then return end
+  running, longest, total = finished or function() end, 0, 0
+  local add = function(step) steps[#steps + 1] = step end
+  ns.collect(add, function(name, at, text)
+    CharacterSnapshotDB.snapshots = CharacterSnapshotDB.snapshots or {}
+    CharacterSnapshotDB.snapshots[name] = text
+    if not (C_Log and C_Log.LogMessage) then return end
+    local all = parts(text)
+    for i, part in ipairs(all) do
+      add(function() C_Log.LogMessage(string.format("%s %d %d/%d %s", MARK, at, i, #all, part)) end)
+    end
+    for _ = 1, FILLERS do add(function() C_Log.LogMessage(FILLER) end) end
+  end, { automatic = automatic, lastWork = CharacterSnapshotDB.work })
+  worker:Show()
 end
 
--- Returns whether the log could be written.
-function ns.store()
-  local snapshot = ns.collect()
-  local text = json(snapshot)
-  local who = snapshot.character or {}
-  CharacterSnapshotDB = CharacterSnapshotDB or {}
-  CharacterSnapshotDB.snapshots = CharacterSnapshotDB.snapshots or {}
-  CharacterSnapshotDB.snapshots[(who.name or "?") .. "-" .. (who.realm or "?")] = text
-  if not (C_Log and C_Log.LogMessage) then return false end
-  local all = parts(text)
-  for i, part in ipairs(all) do C_Log.LogMessage(string.format("%s %d %d/%d %s", MARK, snapshot.at, i, #all, part)) end
-  fill(FILLERS)
-  return true
-end
+ns.canLog = C_Log ~= nil and C_Log.LogMessage ~= nil
