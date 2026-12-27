@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="CHARACTERSNAPSHOT_STORE" category="ADDONS">
+		CharacterSnapshot_Store()
+	</Binding>
+</Bindings>
