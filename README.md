@@ -14,7 +14,8 @@ It is made for and tested with WoW Forever 1.60.1 (interface 16001).
 
 ## Use
 
-- It stores your character by itself: a few seconds after you enter a new place, and at most once a minute when your gear, bags, talents, or quests change (arrows and bullets don't count). Never in
+- It stores your character by itself: a few seconds after you enter a new place, and at most once a minute when your gear, bags, talents, or quests change (arrows and bullets don't count), you open the bank, or something you wear falls below 50% or 20%
+  durability, breaks, or is repaired after that. Never in
   combat. `/snapshot auto` turns this off or on.
 - Or press **Store character** on the screen. No reload is needed. Drag the button to move it.
 - A key can be set under Key Bindings, AddOns.

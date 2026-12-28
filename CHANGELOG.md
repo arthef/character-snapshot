@@ -6,6 +6,7 @@
 - Remembers what is in your bank, and in the bank shared by your characters, from the last time you opened it.
 - Items have numbers for their type, subtype, set, and spell, and skills and races have codes, so that programs can work in every language.
 - Lists the sets you wear, with the number of pieces and the bonuses.
+- Stores by itself when something you wear gets badly damaged (below half, below a fifth, or broken) or is repaired after that.
 
 Everything that was in the file before is still there.
 

@@ -514,10 +514,17 @@ end
 -- Like tostring, which fails when a function of the game gives nothing at all instead of nil.
 local function text(value) return tostring(value) end
 
+-- How damaged a worn item is, in steps, because every fight changes the exact number: 0 is broken, 1 below 20%, 2 below 50%, and 3 better.
+local function damage(index)
+  local now, most = call(GetInventoryItemDurability, index)
+  if not now or not most or most == 0 then return 3 end
+  return now == 0 and 0 or now / most < 0.2 and 1 or now / most < 0.5 and 2 or 3
+end
+
 -- A short text that changes when something worth storing changed. Stacks count too, but not arrows and bullets.
 function ns.signature()
   local all, ids, counts = {}, {}, {}
-  for index = 0, 19 do all[#all + 1] = text(call(GetInventoryItemLink, "player", index)) end
+  for index = 0, 19 do all[#all + 1] = text(call(GetInventoryItemLink, "player", index)) .. damage(index) end
   eachPlace(function(bag, slot)
     local info = call(C_Container.GetContainerItemInfo, bag, slot)
     local id = info and info.itemID
