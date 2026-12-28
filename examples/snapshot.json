@@ -39,6 +39,7 @@
   "gear": {
     "chest": {
       "id": 2041,
+      "key": "2041:0",
       "item": "item:2041",
       "name": "Tunic of Westfall",
       "quality": 3,
@@ -65,6 +66,7 @@
     },
     "waist": {
       "id": 900001,
+      "key": "900001:0",
       "item": "item:900001",
       "name": "Example Belt",
       "quality": 2,
@@ -96,6 +98,7 @@
   "bags": [
     {
       "id": 2771,
+      "key": "2771:0",
       "item": "item:2771",
       "name": "Tin Ore",
       "quality": 1,
@@ -142,13 +145,16 @@
       "goals": [
         {
           "text": "3/8 Example Pelt",
-          "done": false
+          "done": false,
+          "have": 3,
+          "need": 8
         }
       ],
       "rewards": {
         "choices": [
           {
             "id": 900002,
+            "key": "900002:0",
             "item": "item:900002",
             "name": "Example Gloves",
             "quality": 2,
@@ -176,6 +182,7 @@
           },
           {
             "id": 900003,
+            "key": "900003:0",
             "item": "item:900003",
             "name": "Example Cloak",
             "quality": 2,
@@ -205,10 +212,50 @@
         "items": [],
         "money": 1500,
         "xp": 1350
+      },
+      "place": {
+        "mapId": 1432,
+        "x": 42.5,
+        "y": 61.2
+      },
+      "tag": 1,
+      "suggestedGroup": 3
+    }
+  ],
+  "lookedAt": [
+    {
+      "id": 900005,
+      "key": "900005:0",
+      "item": "item:900005",
+      "name": "Example Vendor Gloves",
+      "quality": 2,
+      "level": 20,
+      "needsLevel": 15,
+      "type": "Armor",
+      "subtype": "Leather",
+      "typeId": 4,
+      "subtypeId": 2,
+      "slot": "INVTYPE_HAND",
+      "stats": {
+        "RESISTANCE0_NAME": 46,
+        "ITEM_MOD_AGILITY_SHORT": 5
+      },
+      "tooltip": [
+        "Example Vendor Gloves",
+        "Hands  Leather",
+        "46 Armor",
+        "+5 Agility"
+      ],
+      "prices": {
+        "vendor": 412
+      },
+      "at": 1798399990,
+      "asked": {
+        "price": 2060,
+        "count": 1
       }
     }
   ],
-  "lookedAt": [],
   "sets": [
     {
       "id": 990001,
@@ -234,6 +281,7 @@
     "items": [
       {
         "id": 900004,
+        "key": "900004:0",
         "item": "item:900004",
         "name": "Example Boots",
         "quality": 2,
@@ -263,6 +311,7 @@
       },
       {
         "id": 2771,
+        "key": "2771:0",
         "item": "item:2771",
         "name": "Tin Ore",
         "quality": 1,
@@ -286,5 +335,51 @@
   "accountBank": {
     "at": 1798390000,
     "items": []
+  },
+  "bagSpace": {
+    "free": 11,
+    "total": 44,
+    "ammo": 600
+  },
+  "loginAt": 1798396800,
+  "offeredQuest": {
+    "id": 2,
+    "name": "Another Example Quest",
+    "handIn": false,
+    "rewards": {
+      "choices": [
+        {
+          "id": 900003,
+          "key": "900003:0",
+          "item": "item:900003",
+          "name": "Example Cloak",
+          "quality": 2,
+          "level": 20,
+          "needsLevel": 15,
+          "type": "Armor",
+          "subtype": "Cloth",
+          "typeId": 4,
+          "subtypeId": 1,
+          "slot": "INVTYPE_CLOAK",
+          "stats": {
+            "RESISTANCE0_NAME": 18,
+            "ITEM_MOD_AGILITY_SHORT": 3
+          },
+          "tooltip": [
+            "Example Cloak",
+            "Back",
+            "18 Armor",
+            "+3 Agility"
+          ],
+          "count": 1,
+          "prices": {
+            "vendor": 305
+          }
+        }
+      ],
+      "items": [],
+      "money": 1500,
+      "xp": 1350
+    }
   }
 }

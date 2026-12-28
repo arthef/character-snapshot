@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0
+
+- Stores soon after a quest giver shows a quest, and after you point at an item you do not have.
+- Stores once more at a logout or reload, and tells when you logged in.
+- Quests now say how far each goal is in numbers, where they are on the map, how many players they suggest, and what kind they are.
+- New: the quest a quest giver offers, the price a vendor asks, free places in the bags, and the number of arrows or bullets.
+- Items have a key that stays the same when your level changes.
+
 ## 1.1.0
 
 - Quests now have their rewards: the items to choose from, those you always get, money, and experience.

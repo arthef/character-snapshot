@@ -96,13 +96,26 @@ function ns.store(automatic, finished)
       add(function() C_Log.LogMessage(string.format("%s %d %d/%d %s", MARK, at, i, #all, part)) end)
     end
     for _ = 1, FILLERS do add(function() C_Log.LogMessage(FILLER) end) end
-  end, { automatic = automatic, lastWork = CharacterSnapshotDB.work, watch = CharacterSnapshotDB.watch })
+  end, { automatic = automatic, lastWork = CharacterSnapshotDB.work, loginAt = CharacterSnapshotDB.loginAt, watch = CharacterSnapshotDB.watch })
   if not ok then
     -- Or nothing would ever be stored again.
     steps, running = {}, nil
     error(problem, 0)
   end
   worker:Show()
+end
+
+-- Stores the character at once, only as a saved variable, because the game is about to write those and then ends or reloads.
+function ns.storeNow()
+  steps, running = {}, nil
+  local work = {}
+  ns.collect(function(step) work[#work + 1] = step end, function(name, _, text)
+    -- While the game shuts down it may have forgotten the character already. Then the last snapshot is the better one.
+    if name:sub(1, 1) == "?" then return end
+    CharacterSnapshotDB.snapshots = CharacterSnapshotDB.snapshots or {}
+    CharacterSnapshotDB.snapshots[name] = text
+  end, { automatic = true, atLogout = true, loginAt = CharacterSnapshotDB.loginAt, watch = CharacterSnapshotDB.watch })
+  for _, step in ipairs(work) do pcall(step) end
 end
 
 ns.canLog = C_Log ~= nil and C_Log.LogMessage ~= nil

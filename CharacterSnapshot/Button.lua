@@ -88,6 +88,9 @@ local GAP = 60
 local SOON = 5
 -- What does not change the signature, such as the progress of a quest, is stored after this.
 local LONG = 300
+-- After the player points at something new, or a quest giver offers something: a short pause, and more time between two of them.
+local PAUSE = 3
+local NEWS_GAP = 15
 
 -- After a login it waits for the character to be loaded, but not longer than this: a new character really has nothing.
 local WAIT = 30
@@ -161,6 +164,30 @@ check = function()
   end
   C_Timer.After(1, function() store(2) end)
 end
+
+function ns.soon() plan(math.max(PAUSE, NEWS_GAP - (GetTime() - last))) end
+
+-- The last snapshot, at a logout, the end of the game, or a reload.
+local function goodbye()
+  if type(CharacterSnapshotDB) ~= "table" or CharacterSnapshotDB.manual or InCombatLockdown() then return end
+  local worn = 0
+  for index = 1, 19 do
+    if GetInventoryItemLink("player", index) then worn = worn + 1 end
+  end
+  if worn > 0 and ns.loaded() and (C_Container.GetContainerNumSlots(0) or 0) > 0 then ns.storeNow() end
+end
+
+local ending = CreateFrame("Frame")
+ending:RegisterEvent("PLAYER_LOGOUT")
+ending:RegisterEvent("PLAYER_ENTERING_WORLD")
+ending:SetScript("OnEvent", function(_, event, isLogin)
+  if event == "PLAYER_LOGOUT" then
+    pcall(goodbye)
+  elseif isLogin then
+    CharacterSnapshotDB = CharacterSnapshotDB or {}
+    CharacterSnapshotDB.loginAt = GetServerTime()
+  end
+end)
 
 local PLACES = { PLAYER_ENTERING_WORLD = true, ZONE_CHANGED_NEW_AREA = true }
 local events = CreateFrame("Frame")

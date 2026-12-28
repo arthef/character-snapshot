@@ -58,6 +58,9 @@ local function readTooltip(data)
   return lines, #lacks > 0 and lacks or nil
 end
 
+-- The random part of an item, such as "of the Bear".
+local function suffix(link) return link:match("item:%d*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:(%-?%d+)") or 0 end
+
 -- `data` is what the game shows in the tooltip of the item.
 local function readItem(link, data)
   if hidden(link) or type(link) ~= "string" then return nil end
@@ -66,6 +69,7 @@ local function readItem(link, data)
   local name, _, quality, _, needs, _, _, _, _, _, _, _, _, _, _, set = call(C_Item.GetItemInfo, link)
   local item = {
     id = id,
+    key = id .. ":" .. suffix(link),
     item = link:match("|H(item:[^|]*)|h") or link:match("^item:.*"),
     name = name or link:match("%[(.-)%]"),
     quality = quality,
@@ -180,7 +184,7 @@ listener:SetScript("OnEvent", function(_, event, ...) pcall(LISTEN[event], ...) 
 local function prices(id, link)
   local found = { vendor = (select(11, call(C_Item.GetItemInfo, link))) }
   local all = market()
-  local seen = all and all[id .. ":" .. (link:match("item:%d*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:(%-?%d+)") or 0)]
+  local seen = all and all[id .. ":" .. suffix(link)]
   if seen then found.auction, found.at, found.forSale = seen[1], seen[2], seen[3] end
   local other = Auctionator and Auctionator.API and Auctionator.API.v1
   if other then
@@ -241,23 +245,22 @@ local function skills()
   return all
 end
 
+-- One item that a quest gives. The link in `data` knows more than the number, such as "of the Bear", but it has to be the same item.
+local function rewardItem(data, name, count, id)
+  local link = type(data) == "table" and not hidden(data.hyperlink) and data.hyperlink or nil
+  if not link or call(C_Item.GetItemInfoInstant, link) ~= id then link = "item:" .. id end
+  local item = readItem(link, data) or { id = id }
+  item.name, item.count, item.prices = item.name or name, count, prices(id, link)
+  return item
+end
+
 -- What a quest gives: `choices`, of which the player takes one, and `items`, which come all. Nothing changes in the quest log of the player.
 local function rewards(id)
   local all = { choices = {}, items = {}, money = call(GetQuestLogRewardMoney, id), xp = (call(GetQuestLogRewardXP, id)) }
   local function read(list, kind, count, info)
     for index = 1, count or 0 do
       local name, _, many, _, _, item = call(info, index, id)
-      if item and item > 0 then
-        local data = call(C_TooltipInfo.GetQuestLogItem, kind, index, id)
-        -- The link knows more than the number, such as "of the Bear", but it has to be the same item.
-        local link = type(data) == "table" and not hidden(data.hyperlink) and data.hyperlink or nil
-        if not link or call(C_Item.GetItemInfoInstant, link) ~= item then link = "item:" .. item end
-        local one = readItem(link, data) or { id = item }
-        one.name = one.name or name
-        one.count = many
-        one.prices = prices(item, link)
-        list[#list + 1] = one
-      end
+      if item and item > 0 then list[#list + 1] = rewardItem(call(C_TooltipInfo.GetQuestLogItem, kind, index, id), name, many, item) end
     end
   end
   read(all.choices, "choice", call(GetNumQuestLogChoices, id), GetQuestLogChoiceInfo)
@@ -268,14 +271,47 @@ local function rewards(id)
   return all
 end
 
+-- The quest in the open window of a quest giver, which need not be in the log. `handIn` is true when it gives the rewards now.
+local window
+
+local function eachOffered(fn)
+  for kind, count in pairs({ choice = call(GetNumQuestChoices) or 0, reward = call(GetNumQuestRewards) or 0 }) do
+    for index = 1, count do
+      local name, _, many, _, _, item = call(GetQuestItemInfo, kind, index)
+      if item and item > 0 then fn(kind, index, name, many, item) end
+    end
+  end
+end
+
+local function offeredQuest()
+  if not window then return nil end
+  local all = { choices = {}, items = {}, money = call(GetRewardMoney), xp = call(GetRewardXP) }
+  eachOffered(function(kind, index, name, many, item)
+    local list = kind == "choice" and all.choices or all.items
+    list[#list + 1] = rewardItem(call(C_TooltipInfo.GetQuestItem, kind, index), name, many, item)
+  end)
+  return { id = call(GetQuestID), name = plain(call(GetTitleText)), handIn = window == "handIn", rewards = all }
+end
+
+-- Where the game shows a quest on the map: its goal, or where to hand it in when it is done.
+local function questPlace(id)
+  for _, map in ipairs({ call(GetQuestUiMapID, id) or 0, call(C_Map.GetBestMapForUnit, "player") or 0 }) do
+    for _, one in ipairs(map > 0 and call(C_QuestLog.GetQuestsOnMap, map) or {}) do
+      if one.questID == id and one.x and one.y then return { mapId = map, x = one.x * 100, y = one.y * 100 } end
+    end
+  end
+end
+
 local function quest(info, zone)
   local goals = {}
   for _, goal in ipairs(call(C_QuestLog.GetQuestObjectives, info.questID) or {}) do
-    goals[#goals + 1] = { text = plain(goal.text), done = goal.finished }
+    goals[#goals + 1] = { text = plain(goal.text), done = goal.finished, have = goal.numFulfilled, need = goal.numRequired }
   end
+  local tag = call(C_QuestLog.GetQuestTagInfo, info.questID)
   return {
+    tag = tag and tag.tagID, suggestedGroup = info.suggestedGroup,
     id = info.questID, name = info.title, level = info.level, zone = zone, done = call(C_QuestLog.IsComplete, info.questID) or false, goals = goals,
-    rewards = rewards(info.questID),
+    rewards = rewards(info.questID), place = questPlace(info.questID),
   }
 end
 
@@ -346,6 +382,25 @@ end
 -- What the player pointed at, the newest first. So a quest reward or an item of a vendor can be compared too.
 local looked = {}
 
+-- Counts what is worth storing soon: a quest giver's window, and items the player points at but does not have.
+local news = 0
+
+local function tellNews()
+  news = news + 1
+  if ns.soon then ns.soon() end
+end
+
+-- What the open vendor asks for an item: `price` in copper for `count` pieces. `otherCost` means that money alone is not enough.
+local function asked(id)
+  if not (MerchantFrame and MerchantFrame:IsShown()) then return nil end
+  for index = 1, call(GetMerchantNumItems) or 0 do
+    if call(GetMerchantItemID, index) == id then
+      local info = call(C_MerchantFrame.GetItemInfo, index)
+      return info and { price = info.price, count = info.stackCount, otherCost = info.hasExtendedCost or nil }
+    end
+  end
+end
+
 local function look(tooltip, data)
   if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then return end
   local _, link = call(TooltipUtil and TooltipUtil.GetDisplayedItem, tooltip)
@@ -359,11 +414,13 @@ local function look(tooltip, data)
     looked[1].at = GetServerTime()
     return
   end
+  local id = call(C_Item.GetItemInfoInstant, link)
   for index = #looked, 1, -1 do
     if looked[index].link == link then table.remove(looked, index) end
   end
-  table.insert(looked, 1, { link = link, data = data, at = GetServerTime() })
+  table.insert(looked, 1, { link = link, data = data, at = GetServerTime(), asked = id and asked(id) })
   looked[MOST_LOOKED + 1] = nil
+  if id and call(C_Item.GetItemCount, id) == 0 then tellNews() end
 end
 
 if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall then
@@ -375,12 +432,20 @@ local function lookedAt()
   for _, seen in ipairs(looked) do
     local item = readItem(seen.link, seen.data)
     if item then
-      item.at = seen.at
+      item.at, item.asked, item.prices = seen.at, seen.asked, prices(item.id, seen.link)
       all[#all + 1] = item
     end
   end
   return all
 end
+
+local WINDOWS = { QUEST_DETAIL = "offer", QUEST_COMPLETE = "handIn", QUEST_FINISHED = false }
+local windowListener = CreateFrame("Frame")
+for event in pairs(WINDOWS) do pcall(windowListener.RegisterEvent, windowListener, event) end
+windowListener:SetScript("OnEvent", function(_, event)
+  window = WINDOWS[event] or nil
+  if window then tellNews() end
+end)
 
 local LAST_BAG = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
 
@@ -389,6 +454,24 @@ local function eachPlace(fn)
   for bag = 0, LAST_BAG do
     for slot = 1, call(C_Container.GetContainerNumSlots, bag) or 0 do fn(bag, slot) end
   end
+end
+
+-- Free places in the bags, without quivers and other bags that take only some items, and how many arrows and bullets there are.
+local function bagSpace()
+  local free, total, ammo = 0, 0, 0
+  for bag = 0, NUM_BAG_SLOTS or 4 do
+    local empty, family = call(C_Container.GetContainerNumFreeSlots, bag)
+    if empty and (family or 0) == 0 then
+      free, total = free + empty, total + (call(C_Container.GetContainerNumSlots, bag) or 0)
+    end
+  end
+  eachPlace(function(bag, slot)
+    local info = call(C_Container.GetContainerItemInfo, bag, slot)
+    if info and not hidden(info.itemID) and select(6, call(C_Item.GetItemInfoInstant, info.itemID)) == Enum.ItemClass.Projectile then
+      ammo = ammo + (info.stackCount or 1)
+    end
+  end)
+  return { free = free, total = total, ammo = ammo }
 end
 
 -- The bank can only be read while it is open. So what is in it is kept for each character, in CharacterSnapshotDB.banks:
@@ -498,6 +581,7 @@ function ns.load()
   for _, bank in pairs(banks()) do
     eachInBank(bank, function(one) check((call(C_Item.GetItemInfoInstant, one[1]))) end)
   end
+  if window then eachOffered(function(_, _, _, _, item) check(item) end) end
   eachQuest(function(info)
     local id = info.questID
     if call(HaveQuestRewardData, id) == false and not askedQuests[id] then
@@ -534,7 +618,7 @@ end
 
 -- A short text that changes when something worth storing changed. Stacks count too, but not arrows and bullets.
 function ns.signature()
-  local all, ids, counts = {}, {}, {}
+  local all, ids, counts = { text(news) }, {}, {}
   for index = 0, 19 do all[#all + 1] = text(call(GetInventoryItemLink, "player", index)) .. damage(index) end
   eachPlace(function(bag, slot)
     local info = call(C_Container.GetContainerItemInfo, bag, slot)
@@ -598,9 +682,10 @@ function ns.collect(add, done, extra)
   eachQuest(function(info, zone)
     step("quests", function() quests[#quests + 1] = ns.json(quest(info, zone)) end)
   end)
-  for what, read in pairs({ character = who, place = place, stats = stats, talents = talents, skills = skills, lookedAt = lookedAt }) do
+  for what, read in pairs({ character = who, place = place, stats = stats, talents = talents, skills = skills, lookedAt = lookedAt, bagSpace = bagSpace, offeredQuest = offeredQuest }) do
     step(what, function()
       local result = read()
+      if result == nil and what == "offeredQuest" then return end
       if what == "character" then name = (result.name or "?") .. "-" .. (result.realm or "?") end
       parts[#parts + 1] = ns.json(what) .. ":" .. ns.json(result)
     end)
