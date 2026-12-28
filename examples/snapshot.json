@@ -18,7 +18,8 @@
     "level": 20,
     "xp": 1200,
     "xpMax": 23200,
-    "money": 12345
+    "money": 12345,
+    "raceId": "Dwarf"
   },
   "place": {
     "zone": "Loch Modan",
@@ -58,7 +59,38 @@
         "92 Armor",
         "+11 Agility",
         "+5 Stamina"
-      ]
+      ],
+      "typeId": 4,
+      "subtypeId": 2
+    },
+    "waist": {
+      "id": 900001,
+      "item": "item:900001",
+      "name": "Example Belt",
+      "quality": 2,
+      "level": 20,
+      "needsLevel": 15,
+      "type": "Armor",
+      "subtype": "Leather",
+      "typeId": 4,
+      "subtypeId": 2,
+      "slot": "INVTYPE_WAIST",
+      "stats": {
+        "RESISTANCE0_NAME": 41,
+        "ITEM_MOD_AGILITY_SHORT": 4
+      },
+      "tooltip": [
+        "Example Belt",
+        "Soulbound",
+        "Waist  Leather",
+        "41 Armor",
+        "+4 Agility",
+        "Example Garb (1/3)",
+        "(2) Set: +10 Armor.",
+        "(3) Set: +8 Agility."
+      ],
+      "setId": 990001,
+      "setName": "Example Garb"
     }
   },
   "bags": [
@@ -78,7 +110,9 @@
         "auction": 150,
         "at": 1798396400,
         "forSale": 320
-      }
+      },
+      "typeId": 7,
+      "subtypeId": 7
     }
   ],
   "talents": [
@@ -91,6 +125,7 @@
   ],
   "skills": [
     {
+      "id": 186,
       "name": "Mining",
       "group": "Professions",
       "rank": 105,
@@ -109,8 +144,147 @@
           "text": "3/8 Example Pelt",
           "done": false
         }
+      ],
+      "rewards": {
+        "choices": [
+          {
+            "id": 900002,
+            "item": "item:900002",
+            "name": "Example Gloves",
+            "quality": 2,
+            "level": 20,
+            "needsLevel": 15,
+            "type": "Armor",
+            "subtype": "Leather",
+            "typeId": 4,
+            "subtypeId": 2,
+            "slot": "INVTYPE_HAND",
+            "stats": {
+              "RESISTANCE0_NAME": 46,
+              "ITEM_MOD_AGILITY_SHORT": 5
+            },
+            "tooltip": [
+              "Example Gloves",
+              "Hands  Leather",
+              "46 Armor",
+              "+5 Agility"
+            ],
+            "count": 1,
+            "prices": {
+              "vendor": 412
+            }
+          },
+          {
+            "id": 900003,
+            "item": "item:900003",
+            "name": "Example Cloak",
+            "quality": 2,
+            "level": 20,
+            "needsLevel": 15,
+            "type": "Armor",
+            "subtype": "Cloth",
+            "typeId": 4,
+            "subtypeId": 1,
+            "slot": "INVTYPE_CLOAK",
+            "stats": {
+              "RESISTANCE0_NAME": 18,
+              "ITEM_MOD_AGILITY_SHORT": 3
+            },
+            "tooltip": [
+              "Example Cloak",
+              "Back",
+              "18 Armor",
+              "+3 Agility"
+            ],
+            "count": 1,
+            "prices": {
+              "vendor": 305
+            }
+          }
+        ],
+        "items": [],
+        "money": 1500,
+        "xp": 1350
+      }
+    }
+  ],
+  "lookedAt": [],
+  "sets": [
+    {
+      "id": 990001,
+      "name": "Example Garb",
+      "worn": 1,
+      "size": 3,
+      "bonuses": [
+        {
+          "active": false,
+          "pieces": 2,
+          "text": "+10 Armor."
+        },
+        {
+          "active": false,
+          "pieces": 3,
+          "text": "+8 Agility."
+        }
       ]
     }
   ],
-  "lookedAt": []
+  "bank": {
+    "at": 1798390000,
+    "items": [
+      {
+        "id": 900004,
+        "item": "item:900004",
+        "name": "Example Boots",
+        "quality": 2,
+        "level": 21,
+        "needsLevel": 16,
+        "type": "Armor",
+        "subtype": "Leather",
+        "typeId": 4,
+        "subtypeId": 2,
+        "slot": "INVTYPE_FEET",
+        "stats": {
+          "RESISTANCE0_NAME": 52,
+          "ITEM_MOD_AGILITY_SHORT": 6
+        },
+        "tooltip": [
+          "Example Boots",
+          "Feet  Leather",
+          "52 Armor",
+          "+6 Agility"
+        ],
+        "count": 1,
+        "bag": 6,
+        "bound": true,
+        "prices": {
+          "vendor": 498
+        }
+      },
+      {
+        "id": 2771,
+        "item": "item:2771",
+        "name": "Tin Ore",
+        "quality": 1,
+        "level": 15,
+        "type": "Trade Goods",
+        "subtype": "Metal & Stone",
+        "count": 20,
+        "bag": 6,
+        "bound": false,
+        "prices": {
+          "vendor": 25,
+          "auction": 150,
+          "at": 1798396400,
+          "forSale": 320
+        },
+        "typeId": 7,
+        "subtypeId": 7
+      }
+    ]
+  },
+  "accountBank": {
+    "at": 1798390000,
+    "items": []
+  }
 }

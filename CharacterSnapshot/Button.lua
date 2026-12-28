@@ -50,7 +50,7 @@ end)
 button:SetScript("OnEnter", function(self)
   GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
   GameTooltip:SetText(LABEL)
-  GameTooltip:AddLine("Stores gear, bags, talents, quests, and your place for other programs. It also happens by itself when they change.", 1, 1, 1, true)
+  GameTooltip:AddLine("Stores gear, bags, bank, talents, quests, and your place for other programs. It also happens by itself when they change.", 1, 1, 1, true)
   GameTooltip:AddLine("Drag to move. /snapshot button hides or shows it. /snapshot auto turns storing by itself off or on.", 0.7, 0.7, 0.7, true)
   GameTooltip:Show()
 end)
@@ -130,21 +130,29 @@ check = function()
     now = nil
   end
   if now == stored and GetTime() - last < LONG then return end
-  local problem
-  ok, problem = pcall(ns.load)
-  if not ok then failed("load", problem) end
+  local missing
+  ok, missing = pcall(ns.load)
+  if not ok then failed("load", missing) end
   last, stored = GetTime(), now
-  -- Items that were just asked for need a moment.
-  C_Timer.After(1, function()
-    local fine, wrong = pcall(ns.store, true, function() watch.stored = watch.stored + 1 end)
+  -- Items and rewards that were just asked for need a moment.
+  local function store(tries)
+    if InCombatLockdown() then
+      -- The end of the fight brings it back.
+      stored = nil
+      return
+    end
+    local fine, wrong = pcall(ns.load)
+    if fine and wrong > 0 and tries > 0 then return C_Timer.After(1, function() store(tries - 1) end) end
+    fine, wrong = pcall(ns.store, true, function() watch.stored = watch.stored + 1 end)
     if not fine then failed("store", wrong) end
-  end)
+  end
+  C_Timer.After(1, function() store(2) end)
 end
 
 local PLACES = { PLAYER_ENTERING_WORLD = true, ZONE_CHANGED_NEW_AREA = true }
 local events = CreateFrame("Frame")
 for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_LEVEL_UP", "QUEST_LOG_UPDATE",
-  "TRAIT_CONFIG_UPDATED", "PLAYER_REGEN_ENABLED" }) do
+  "TRAIT_CONFIG_UPDATED", "PLAYER_REGEN_ENABLED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED" }) do
   pcall(events.RegisterEvent, events, event)
 end
 events:SetScript("OnEvent", function(_, event)

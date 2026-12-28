@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0
+
+- Quests now have their rewards: the items to choose from, those you always get, money, and experience.
+- Remembers what is in your bank, and in the bank shared by your characters, from the last time you opened it.
+- Items have numbers for their type, subtype, set, and spell, and skills and races have codes, so that programs can work in every language.
+- Lists the sets you wear, with the number of pieces and the bonuses.
+
+Everything that was in the file before is still there.
+
 ## 1.0.0
 
 First public version, for World of Warcraft Forever.

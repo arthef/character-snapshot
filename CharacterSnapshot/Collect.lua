@@ -61,9 +61,9 @@ end
 -- `data` is what the game shows in the tooltip of the item.
 local function readItem(link, data)
   if hidden(link) or type(link) ~= "string" then return nil end
-  local id, kind, subkind, slot = call(C_Item.GetItemInfoInstant, link)
+  local id, kind, subkind, slot, _, typeId, subtypeId = call(C_Item.GetItemInfoInstant, link)
   if not id then return nil end
-  local name, _, quality, _, needs = call(C_Item.GetItemInfo, link)
+  local name, _, quality, _, needs, _, _, _, _, _, _, _, _, _, _, set = call(C_Item.GetItemInfo, link)
   local item = {
     id = id,
     item = link:match("|H(item:[^|]*)|h") or link:match("^item:.*"),
@@ -73,6 +73,11 @@ local function readItem(link, data)
     needsLevel = needs,
     type = kind,
     subtype = subkind,
+    typeId = typeId,
+    subtypeId = subtypeId,
+    setId = set,
+    setName = set and call(C_Item.GetItemSetInfo, set),
+    spell = (select(2, call(C_Item.GetItemSpell, link))),
   }
   if slot and slot ~= "" and slot ~= "INVTYPE_NON_EQUIP_IGNORE" and slot ~= "INVTYPE_BAG" then
     item.slot = slot
@@ -85,6 +90,39 @@ end
 local function worn(index)
   local link = call(GetInventoryItemLink, "player", index)
   return link and readItem(link, call(C_TooltipInfo.GetInventoryItem, "player", index))
+end
+
+-- Turns a text of the game such as "(%d) Set: %s" into a pattern that finds it, so that it works in every language.
+local function pattern(format)
+  if type(format) ~= "string" then return nil end
+  format = format:gsub("%%%d%$", "%%"):gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0")
+  return "^" .. format:gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)") .. "$"
+end
+local SET_NAME, SET_BONUS, SET_BONUS_LATER = pattern(ITEM_SET_NAME), pattern(ITEM_SET_BONUS), pattern(ITEM_SET_BONUS_GRAY)
+
+-- Counts a worn item for its set, and reads from the first one what the set gives. The game says how many pieces
+-- a bonus needs only while it is not active.
+local function countSet(sets, item)
+  if not item.setId then return end
+  local set = sets[item.setId]
+  if set then
+    set.worn = set.worn + 1
+    return
+  end
+  set = { id = item.setId, name = item.setName, worn = 1, bonuses = {} }
+  sets[item.setId] = set
+  for _, line in ipairs(item.tooltip or {}) do
+    local pieces, later = line:match(SET_BONUS_LATER or "^$")
+    local now = not later and line:match(SET_BONUS or "^$")
+    local name, _, size = line:match(SET_NAME or "^$")
+    if later then
+      set.bonuses[#set.bonuses + 1] = { active = false, pieces = tonumber(pieces), text = later }
+    elseif now then
+      set.bonuses[#set.bonuses + 1] = { active = true, text = now }
+    elseif name and name == set.name then
+      set.size = tonumber(size)
+    end
+  end
 end
 
 -- Prices in copper for one item, seen while the player uses the auction house. This only listens: it never searches, buys, or sells.
@@ -197,27 +235,61 @@ local function skills()
       group = line.name
     elseif line and not seen[line.name] then
       seen[line.name] = true
-      all[#all + 1] = { name = line.name, group = group, rank = line.rank, max = line.maxRank }
+      all[#all + 1] = { id = line.skillID, name = line.name, group = group, rank = line.rank, max = line.maxRank }
     end
   end
   return all
 end
 
-local function quests()
-  local all, zone = {}, nil
+-- What a quest gives: `choices`, of which the player takes one, and `items`, which come all. Nothing changes in the quest log of the player.
+local function rewards(id)
+  local all = { choices = {}, items = {}, money = call(GetQuestLogRewardMoney, id), xp = (call(GetQuestLogRewardXP, id)) }
+  local function read(list, kind, count, info)
+    for index = 1, count or 0 do
+      local name, _, many, _, _, item = call(info, index, id)
+      if item and item > 0 then
+        local data = call(C_TooltipInfo.GetQuestLogItem, kind, index, id)
+        -- The link knows more than the number, such as "of the Bear", but it has to be the same item.
+        local link = type(data) == "table" and not hidden(data.hyperlink) and data.hyperlink or nil
+        if not link or call(C_Item.GetItemInfoInstant, link) ~= item then link = "item:" .. item end
+        local one = readItem(link, data) or { id = item }
+        one.name = one.name or name
+        one.count = many
+        one.prices = prices(item, link)
+        list[#list + 1] = one
+      end
+    end
+  end
+  read(all.choices, "choice", call(GetNumQuestLogChoices, id), GetQuestLogChoiceInfo)
+  read(all.items, "reward", call(GetNumQuestLogRewards, id), GetQuestLogRewardInfo)
+  -- Before the game has loaded them, there seem to be none. Then they are left out, which means unknown.
+  local none = #all.choices + #all.items + (all.money or 0) + (all.xp or 0) == 0
+  if none and call(HaveQuestRewardData, id) == false then return nil end
+  return all
+end
+
+local function quest(info, zone)
+  local goals = {}
+  for _, goal in ipairs(call(C_QuestLog.GetQuestObjectives, info.questID) or {}) do
+    goals[#goals + 1] = { text = plain(goal.text), done = goal.finished }
+  end
+  return {
+    id = info.questID, name = info.title, level = info.level, zone = zone, done = call(C_QuestLog.IsComplete, info.questID) or false, goals = goals,
+    rewards = rewards(info.questID),
+  }
+end
+
+-- Calls `fn` with each quest in the log and the zone it is listed under.
+local function eachQuest(fn)
+  local zone
   for index = 1, call(C_QuestLog.GetNumQuestLogEntries) or 0 do
     local info = call(C_QuestLog.GetInfo, index)
     if info and info.isHeader then
       zone = info.title
-    elseif info and not info.isHidden then
-      local goals = {}
-      for _, goal in ipairs(call(C_QuestLog.GetQuestObjectives, info.questID) or {}) do
-        goals[#goals + 1] = { text = plain(goal.text), done = goal.finished }
-      end
-      all[#all + 1] = { id = info.questID, name = info.title, level = info.level, zone = zone, done = call(C_QuestLog.IsComplete, info.questID) or false, goals = goals }
+    elseif info and not info.isHidden and not hidden(info.questID) then
+      fn(info, zone)
     end
   end
-  return all
 end
 
 local function stats()
@@ -248,10 +320,10 @@ end
 
 local function who()
   local class, classId = call(UnitClass, "player")
-  local race = call(UnitRace, "player")
+  local race, raceId = call(UnitRace, "player")
   local realm = call(GetRealmName)
   return {
-    name = call(UnitName, "player"), realm = realm ~= "" and realm or nil, class = class, classId = classId, race = race,
+    name = call(UnitName, "player"), realm = realm ~= "" and realm or nil, class = class, classId = classId, race = race, raceId = raceId,
     faction = call(UnitFactionGroup, "player"), level = call(UnitLevel, "player"), xp = call(UnitXP, "player"), xpMax = call(UnitXPMax, "player"),
     money = call(GetMoney),
   }
@@ -319,7 +391,100 @@ local function eachPlace(fn)
   end
 end
 
--- Asks for items the game has not loaded yet, and says how many are missing.
+-- The bank can only be read while it is open. So what is in it is kept for each character, in CharacterSnapshotDB.banks:
+-- "<name>-<realm>" = { character = { at = time, tabs = { [bag] = { { link, count, bound }, ... } } }, account = the same }
+local function characterKey()
+  local realm = call(GetRealmName)
+  return (call(UnitName, "player") or "?") .. "-" .. (realm ~= "" and realm or "?")
+end
+
+local function banks()
+  local db = CharacterSnapshotDB
+  return type(db) == "table" and db.banks and db.banks[characterKey()] or {}
+end
+
+local BANKS = {}
+if C_Bank and Enum.BankType then BANKS = { character = Enum.BankType.Character, account = Enum.BankType.Account } end
+local bankOpen, toRead = false, {}
+
+local function readTab(kind, bag)
+  local slots = call(C_Container.GetContainerNumSlots, bag) or 0
+  if slots == 0 then return end
+  local items = {}
+  for slot = 1, slots do
+    local info = call(C_Container.GetContainerItemInfo, bag, slot)
+    if info and not hidden(info.itemID) and info.itemID then
+      local link = not hidden(info.hyperlink) and info.hyperlink or "item:" .. info.itemID
+      items[#items + 1] = { link, info.stackCount or 1, info.isBound or false }
+    end
+  end
+  local db, name = CharacterSnapshotDB, characterKey()
+  db.banks = db.banks or {}
+  db.banks[name] = db.banks[name] or {}
+  local bank = db.banks[name][kind] or { tabs = {} }
+  db.banks[name][kind] = bank
+  bank.at, bank.tabs[bag] = GetServerTime(), items
+end
+
+-- One part of the bank in each frame, so that the game does not stutter.
+local reading = false
+local function readBank()
+  reading = false
+  if not bankOpen or type(CharacterSnapshotDB) ~= "table" then return end
+  local bag, kind = next(toRead)
+  if not bag then return end
+  toRead[bag] = nil
+  pcall(readTab, kind, bag)
+  if next(toRead) then
+    reading = true
+    C_Timer.After(0, readBank)
+  end
+end
+
+-- Notes which parts of the bank to read: all of them, or only `changed`.
+local function noteBank(changed)
+  for kind, id in pairs(BANKS) do
+    for _, bag in ipairs(call(C_Bank.FetchPurchasedBankTabIDs, id) or {}) do
+      if not changed or changed == bag then toRead[bag] = kind end
+    end
+  end
+end
+
+local BANK_EVENTS = {
+  BANKFRAME_OPENED = function()
+    bankOpen = true
+    noteBank()
+    readBank()
+  end,
+  BANK_TABS_CHANGED = function() if bankOpen then noteBank() end end,
+  BAG_UPDATE = function(bag) if bankOpen then noteBank(bag) end end,
+  BAG_UPDATE_DELAYED = function() if bankOpen and not reading then readBank() end end,
+  -- A closed bank looks empty.
+  BANKFRAME_CLOSED = function() bankOpen, toRead = false, {} end,
+}
+local bankListener = CreateFrame("Frame")
+for event in pairs(BANK_EVENTS) do pcall(bankListener.RegisterEvent, bankListener, event) end
+bankListener:SetScript("OnEvent", function(_, event, ...) pcall(BANK_EVENTS[event], ...) end)
+
+local function eachInBank(bank, fn)
+  for bag, items in pairs(bank.tabs) do
+    for _, one in ipairs(items) do fn(one, bag) end
+  end
+end
+
+local function banked(one, bag)
+  local link = one[1]
+  local item = readItem(link, call(C_TooltipInfo.GetHyperlink, link))
+  if item then
+    item.count, item.bound, item.bag, item.prices = one[2], one[3], bag, prices(item.id, link)
+  end
+  return item
+end
+
+-- Quests whose rewards were asked for. Once is enough, also when the game never answers.
+local askedQuests = {}
+
+-- Asks for items and rewards the game has not loaded yet, and says how many are missing.
 function ns.load()
   local missing = 0
   local function check(id)
@@ -330,6 +495,19 @@ function ns.load()
   end
   for index = 0, 19 do check(call(GetInventoryItemID, "player", index)) end
   eachPlace(function(bag, slot) check(call(C_Container.GetContainerItemID, bag, slot)) end)
+  for _, bank in pairs(banks()) do
+    eachInBank(bank, function(one) check((call(C_Item.GetItemInfoInstant, one[1]))) end)
+  end
+  eachQuest(function(info)
+    local id = info.questID
+    if call(HaveQuestRewardData, id) == false and not askedQuests[id] then
+      askedQuests[id] = true
+      missing = missing + 1
+      call(C_QuestLog.RequestLoadQuestByID, id)
+    end
+    for index = 1, call(GetNumQuestLogChoices, id) or 0 do check((select(6, call(GetQuestLogChoiceInfo, index, id)))) end
+    for index = 1, call(GetNumQuestLogRewards, id) or 0 do check((select(6, call(GetQuestLogRewardInfo, index, id)))) end
+  end)
   return missing
 end
 
@@ -355,6 +533,9 @@ function ns.signature()
     local info = call(C_QuestLog.GetInfo, index)
     if info and not info.isHeader then all[#all + 1] = info.questID .. text(call(C_QuestLog.IsComplete, info.questID)) end
   end
+  local bank = banks()
+  all[#all + 1] = text(bank.character and bank.character.at)
+  all[#all + 1] = text(bank.account and bank.account.at)
   all[#all + 1] = text(call(UnitLevel, "player"))
   all[#all + 1] = text(call(GetRealZoneText))
   all[#all + 1] = text((call(GetInstanceInfo)))
@@ -364,7 +545,8 @@ end
 -- Gives the work to `add` in small steps, so that the game never waits for all of it. `done` gets the name of the character and the JSON.
 function ns.collect(add, done, extra)
   local version, build = call(GetBuildInfo)
-  local gear, bags, parts, problems, name = {}, {}, {}, {}, nil
+  local gear, bags, quests, parts, problems, name = {}, {}, {}, {}, {}, nil
+  local stored, sets = {}, {}
   local function step(what, fn)
     add(function()
       local ok, problem = pcall(fn)
@@ -374,7 +556,9 @@ function ns.collect(add, done, extra)
   for index = 0, 19 do
     step("gear", function()
       local item = worn(index)
-      if item then gear[#gear + 1] = ns.json(SLOTS[index]) .. ":" .. ns.json(item) end
+      if not item then return end
+      gear[#gear + 1] = ns.json(SLOTS[index]) .. ":" .. ns.json(item)
+      countSet(sets, item)
     end)
   end
   eachPlace(function(bag, slot)
@@ -383,7 +567,20 @@ function ns.collect(add, done, extra)
       if item then bags[#bags + 1] = ns.json(item) end
     end)
   end)
-  for what, read in pairs({ character = who, place = place, stats = stats, talents = talents, skills = skills, quests = quests, lookedAt = lookedAt }) do
+  for kind, bank in pairs(banks()) do
+    local items = {}
+    stored[kind == "account" and "accountBank" or "bank"] = { at = bank.at, items = items }
+    eachInBank(bank, function(one, bag)
+      step("bank", function()
+        local item = banked(one, bag)
+        if item then items[#items + 1] = ns.json(item) end
+      end)
+    end)
+  end
+  eachQuest(function(info, zone)
+    step("quests", function() quests[#quests + 1] = ns.json(quest(info, zone)) end)
+  end)
+  for what, read in pairs({ character = who, place = place, stats = stats, talents = talents, skills = skills, lookedAt = lookedAt }) do
     step(what, function()
       local result = read()
       if what == "character" then name = (result.name or "?") .. "-" .. (result.realm or "?") end
@@ -396,6 +593,13 @@ function ns.collect(add, done, extra)
     if #problems > 0 then first.problems = problems end
     parts[#parts + 1] = '"gear":{' .. table.concat(gear, ",") .. "}"
     parts[#parts + 1] = '"bags":[' .. table.concat(bags, ",") .. "]"
+    local list = {}
+    for _, set in pairs(sets) do list[#list + 1] = set end
+    parts[#parts + 1] = '"sets":' .. ns.json(list)
+    parts[#parts + 1] = '"quests":[' .. table.concat(quests, ",") .. "]"
+    for key, bank in pairs(stored) do
+      parts[#parts + 1] = string.format('"%s":{"at":%s,"items":[', key, ns.json(bank.at)) .. table.concat(bank.items, ",") .. "]}"
+    end
     done(name or "?", first.at, ns.json(first):sub(1, -2) .. "," .. table.concat(parts, ",") .. "}")
   end)
 end

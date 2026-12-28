@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Character Snapshot
-## Notes: Stores your gear, bags, talents, and quests in a file that other programs can read. It does so by itself when they change, or with a button.
-## Version: 1.0.0
+## Notes: Stores your gear, bags, bank, talents, and quests in a file that other programs can read. It does so by itself when they change, or with a button.
+## Version: 1.1.0
 ## Author: arthef
 ## Category: Data Export
 ## OptionalDeps: Auctionator
