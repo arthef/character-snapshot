@@ -18,7 +18,7 @@ local busy = false
 
 local function store(tries)
   button:SetText("Reading...")
-  if tries > 0 and ns.load() > 0 then
+  if tries > 0 and (not ns.loaded() or ns.load() > 0) then
     C_Timer.After(0.4, function() store(tries - 1) end)
     return
   end
@@ -89,7 +89,12 @@ local SOON = 5
 -- What does not change the signature, such as the progress of a quest, is stored after this.
 local LONG = 300
 
+-- After a login it waits for the character to be loaded, but not longer than this: a new character really has nothing.
+local WAIT = 30
+
 local last, stored, due = -LONG, nil, nil
+-- When the last loading screen ended. Before the first one there is no character.
+local entered
 
 -- What storing by itself did since the last login or reload. It is saved too, so that a failure can be found outside the game.
 local watch = { checks = 0, stored = 0 }
@@ -122,6 +127,14 @@ check = function()
   if CharacterSnapshotDB.manual then return end
   -- The end of the fight brings it back.
   if InCombatLockdown() then return end
+  -- Events also come during a loading screen. The end of it brings it back.
+  if not entered then return end
+  local since = GetTime() - entered
+  if since < SOON - 0.5 then return plan(SOON - since) end
+  if since < WAIT then
+    local fine, loaded = pcall(ns.loaded)
+    if fine and not loaded then return plan(2) end
+  end
   if ns.busy() then return plan(SOON) end
   local ok, now = pcall(ns.signature)
   if not ok then
@@ -156,5 +169,6 @@ for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAY
   pcall(events.RegisterEvent, events, event)
 end
 events:SetScript("OnEvent", function(_, event)
+  if event == "PLAYER_ENTERING_WORLD" then entered = GetTime() end
   plan(PLACES[event] and SOON or math.max(SOON, GAP - (GetTime() - last)))
 end)

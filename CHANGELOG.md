@@ -7,6 +7,7 @@
 - Items have numbers for their type, subtype, set, and spell, and skills and races have codes, so that programs can work in every language.
 - Lists the sets you wear, with the number of pieces and the bonuses.
 - Stores by itself when something you wear gets badly damaged (below half, below a fifth, or broken) or is repaired after that.
+- Fixed: the first snapshot after a login could say 0 for money, experience, and the level of quests. It now waits until the character is loaded.
 
 Everything that was in the file before is still there.
 

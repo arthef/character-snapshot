@@ -511,6 +511,17 @@ function ns.load()
   return missing
 end
 
+-- Right after a login the game says 0 for much that it has not loaded yet: money and experience, or the level of every quest.
+function ns.loaded()
+  if call(UnitLevel, "player") == 0 or call(GetMoney) == 0 and call(UnitXP, "player") == 0 then return false end
+  local some, all = false, true
+  eachQuest(function(info)
+    some = true
+    if info.level ~= 0 then all = false end
+  end)
+  return not (some and all)
+end
+
 -- Like tostring, which fails when a function of the game gives nothing at all instead of nil.
 local function text(value) return tostring(value) end
 
