@@ -29,6 +29,14 @@ to the log, so an hour of play adds 11 MB at most. The game empties the log when
 Everything stays on your computer. An addon can't use the internet, and this one only writes to two files of the game. They hold the name of your character and what it owns, so look
 at them before you give them to somebody. Other programs on your computer can read them, which is what this addon is for.
 
+## Programs that can read the file
+
+| Name | Description |
+| --- | --- |
+| [Sorami](https://diligiteiustitiam.world/sorami) | Reads the saved file and gives spoken tips about gear and zones. Made by the author of this addon. |
+
+_Any program can use the file. To add yours, [open an issue](https://github.com/arthef/character-snapshot/issues)._
+
 ## For programs
 
 [`examples/read_snapshot.py`](examples/read_snapshot.py) prints the newest snapshot, and [`examples/snapshot.json`](examples/snapshot.json) shows what one looks like.
