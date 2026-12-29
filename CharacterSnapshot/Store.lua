@@ -90,19 +90,29 @@ function ns.store(automatic, finished)
   local ok, problem = pcall(ns.collect, add, function(name, at, text)
     CharacterSnapshotDB.snapshots = CharacterSnapshotDB.snapshots or {}
     CharacterSnapshotDB.snapshots[name] = text
+    ns.storedAt = at
     if not (C_Log and C_Log.LogMessage) then return end
     local all = parts(text)
     for i, part in ipairs(all) do
       add(function() C_Log.LogMessage(string.format("%s %d %d/%d %s", MARK, at, i, #all, part)) end)
     end
     for _ = 1, FILLERS do add(function() C_Log.LogMessage(FILLER) end) end
-  end, { automatic = automatic, lastWork = CharacterSnapshotDB.work, watch = CharacterSnapshotDB.watch })
+  end, { automatic = automatic, lastWork = CharacterSnapshotDB.work, loginAt = CharacterSnapshotDB.loginAt, watch = CharacterSnapshotDB.watch })
   if not ok then
     -- Or nothing would ever be stored again.
     steps, running = {}, nil
     error(problem, 0)
   end
   worker:Show()
+end
+
+-- Reads the character at once, for the end of the game, when there are no more frames. Gives its name, the JSON, and the time.
+function ns.readNow()
+  local work, who, all, time = {}, nil, nil, nil
+  ns.collect(function(step) work[#work + 1] = step end, function(name, at, text) who, all, time = name, text, at end,
+    { automatic = true, atLogout = true, loginAt = CharacterSnapshotDB.loginAt, watch = CharacterSnapshotDB.watch })
+  for _, step in ipairs(work) do step() end
+  return who, all, time
 end
 
 ns.canLog = C_Log ~= nil and C_Log.LogMessage ~= nil
