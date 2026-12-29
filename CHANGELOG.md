@@ -1,8 +1,11 @@
 # Changelog
 
+## 1.2.3
+
+- Fixed: the snapshot at a logout or reload was missing.
+
 ## 1.2.2
 
-- Fixed: the snapshot at a logout was missing.
 - An item you pointed at is left out until the game has loaded it, so that no program takes it for one your character can use.
 
 ## 1.2.1

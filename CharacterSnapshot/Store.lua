@@ -90,6 +90,7 @@ function ns.store(automatic, finished)
   local ok, problem = pcall(ns.collect, add, function(name, at, text)
     CharacterSnapshotDB.snapshots = CharacterSnapshotDB.snapshots or {}
     CharacterSnapshotDB.snapshots[name] = text
+    ns.storedAt = at
     if not (C_Log and C_Log.LogMessage) then return end
     local all = parts(text)
     for i, part in ipairs(all) do
@@ -105,13 +106,13 @@ function ns.store(automatic, finished)
   worker:Show()
 end
 
--- Reads the character at once, for the end of the game, when there are no more frames. Gives its name and the JSON.
+-- Reads the character at once, for the end of the game, when there are no more frames. Gives its name, the JSON, and the time.
 function ns.readNow()
-  local work, who, all = {}, nil, nil
-  ns.collect(function(step) work[#work + 1] = step end, function(name, _, text) who, all = name, text end,
+  local work, who, all, time = {}, nil, nil, nil
+  ns.collect(function(step) work[#work + 1] = step end, function(name, at, text) who, all, time = name, text, at end,
     { automatic = true, atLogout = true, loginAt = CharacterSnapshotDB.loginAt, watch = CharacterSnapshotDB.watch })
   for _, step in ipairs(work) do step() end
-  return who, all
+  return who, all, time
 end
 
 ns.canLog = C_Log ~= nil and C_Log.LogMessage ~= nil

@@ -167,10 +167,11 @@ end
 
 function ns.soon() plan(math.max(PAUSE, NEWS_GAP - (GetTime() - last))) end
 
--- The last snapshot, at a logout, the end of the game, or a reload. The game says twice that it ends: when the character leaves the world, and just
--- before it writes the saved variables. By then it may have forgotten the character, so it is read the first time and kept until the second. The first
--- also comes before every loading screen, so it alone does not mean the end.
+-- The last snapshot, at a logout, the end of the game, or a reload. When the game says that it ends, it has already forgotten the character. So the
+-- character is read when the player asks for the end, and that is kept until the game writes the saved variables.
 local farewell
+-- The game waits up to 20 seconds before a logout. What is much older was meant for a logout that did not happen.
+local OLD = 60
 
 -- Reads the character, or says why not.
 local function readLast()
@@ -183,9 +184,9 @@ local function readLast()
   end
   if worn == 0 then return nil, "no gear" end
   if (C_Container.GetContainerNumSlots(0) or 0) == 0 then return nil, "no bags" end
-  local name, text = ns.readNow()
+  local name, text, at = ns.readNow()
   if not text or name:sub(1, 1) == "?" then return nil, "no name" end
-  return { name = name, text = text }, "read"
+  return { name = name, text = text, at = at }, "read"
 end
 
 local function tryLast()
@@ -194,30 +195,50 @@ local function tryLast()
   return nil, ns.hidden(one) and "hidden" or tostring(one)
 end
 
-local ending = CreateFrame("Frame")
-for _, event in ipairs({ "PLAYER_LEAVING_WORLD", "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD" }) do ending:RegisterEvent(event) end
-ending:SetScript("OnEvent", function(_, event, isLogin)
+local function endAsked()
+  -- One logout says so more than once.
+  if farewell and GetTime() - farewell.time < 1 then return end
+  CharacterSnapshotDB = CharacterSnapshotDB or {}
+  local one, why = tryLast()
+  farewell = { one = one, why = why, time = GetTime() }
+end
+
+-- This only listens: the game's own function runs first, and nothing about it changes.
+for _, name in ipairs({ "Logout", "Quit", "ForceLogout", "ForceQuit", "ReloadUI" }) do
+  if type(_G[name]) == "function" then pcall(hooksecurefunc, name, endAsked) end
+end
+if C_UI and C_UI.Reload then pcall(hooksecurefunc, C_UI, "Reload", endAsked) end
+
+local function theEnd()
   CharacterSnapshotDB = CharacterSnapshotDB or {}
   local db = CharacterSnapshotDB
-  if event == "PLAYER_ENTERING_WORLD" then
-    farewell = nil
-    if isLogin then db.loginAt = GetServerTime() end
-    return
-  end
-  local one, why = tryLast()
-  if event == "PLAYER_LEAVING_WORLD" then
-    farewell = { one = one, why = why }
-    return
-  end
-  local first = farewell or { why = "no event" }
-  local best = first.one or one
+  local first = farewell or { why = "not asked" }
+  if first.time and GetTime() - first.time > OLD then first = { why = "too old" } end
+  local late, why = tryLast()
+  local best = first.one or late
+  if best and ns.storedAt and ns.storedAt > best.at then best, why = nil, "newer one stored" end
   -- To find mistakes: what happened at the last end.
-  db.ending = { at = GetServerTime(), leaving = first.why, logout = why }
+  db.ending = { at = GetServerTime(), asked = first.why, logout = why }
   if best then
     db.snapshots = db.snapshots or {}
     db.snapshots[best.name] = best.text
   end
-end)
+end
+
+local ENDING = {
+  PLAYER_CAMPING = endAsked,
+  PLAYER_QUITING = endAsked,
+  LOGOUT_CANCEL = function() farewell = nil end,
+  PLAYER_LOGOUT = theEnd,
+  PLAYER_ENTERING_WORLD = function(isLogin)
+    farewell = nil
+    CharacterSnapshotDB = CharacterSnapshotDB or {}
+    if isLogin then CharacterSnapshotDB.loginAt = GetServerTime() end
+  end,
+}
+local ending = CreateFrame("Frame")
+for event in pairs(ENDING) do pcall(ending.RegisterEvent, ending, event) end
+ending:SetScript("OnEvent", function(_, event, ...) ENDING[event](...) end)
 
 local PLACES = { PLAYER_ENTERING_WORLD = true, ZONE_CHANGED_NEW_AREA = true }
 local events = CreateFrame("Frame")
