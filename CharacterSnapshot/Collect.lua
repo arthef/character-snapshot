@@ -434,7 +434,8 @@ local function lookedAt()
   for _, seen in ipairs(looked) do
     local item = readItem(seen.link, seen.data)
     if item and item.slot and not item.tooltip then item = readItem(seen.link, call(C_TooltipInfo.GetHyperlink, seen.link)) end
-    if item then
+    -- Without its tooltip nobody can tell whether the character can use it, so it waits for the next snapshot.
+    if item and (item.tooltip or not item.slot) then
       item.at, item.asked, item.prices = seen.at, seen.asked, prices(item.id, seen.link)
       all[#all + 1] = item
     end

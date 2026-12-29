@@ -167,25 +167,55 @@ end
 
 function ns.soon() plan(math.max(PAUSE, NEWS_GAP - (GetTime() - last))) end
 
--- The last snapshot, at a logout, the end of the game, or a reload.
-local function goodbye()
-  if type(CharacterSnapshotDB) ~= "table" or CharacterSnapshotDB.manual or InCombatLockdown() then return end
+-- The last snapshot, at a logout, the end of the game, or a reload. The game says twice that it ends: when the character leaves the world, and just
+-- before it writes the saved variables. By then it may have forgotten the character, so it is read the first time and kept until the second. The first
+-- also comes before every loading screen, so it alone does not mean the end.
+local farewell
+
+-- Reads the character, or says why not.
+local function readLast()
+  if CharacterSnapshotDB.manual then return nil, "off" end
+  if InCombatLockdown() then return nil, "combat" end
+  if not ns.loaded() then return nil, "not loaded" end
   local worn = 0
   for index = 1, 19 do
     if GetInventoryItemLink("player", index) then worn = worn + 1 end
   end
-  if worn > 0 and ns.loaded() and (C_Container.GetContainerNumSlots(0) or 0) > 0 then ns.storeNow() end
+  if worn == 0 then return nil, "no gear" end
+  if (C_Container.GetContainerNumSlots(0) or 0) == 0 then return nil, "no bags" end
+  local name, text = ns.readNow()
+  if not text or name:sub(1, 1) == "?" then return nil, "no name" end
+  return { name = name, text = text }, "read"
+end
+
+local function tryLast()
+  local ok, one, why = pcall(readLast)
+  if ok then return one, why end
+  return nil, ns.hidden(one) and "hidden" or tostring(one)
 end
 
 local ending = CreateFrame("Frame")
-ending:RegisterEvent("PLAYER_LOGOUT")
-ending:RegisterEvent("PLAYER_ENTERING_WORLD")
+for _, event in ipairs({ "PLAYER_LEAVING_WORLD", "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD" }) do ending:RegisterEvent(event) end
 ending:SetScript("OnEvent", function(_, event, isLogin)
-  if event == "PLAYER_LOGOUT" then
-    pcall(goodbye)
-  elseif isLogin then
-    CharacterSnapshotDB = CharacterSnapshotDB or {}
-    CharacterSnapshotDB.loginAt = GetServerTime()
+  CharacterSnapshotDB = CharacterSnapshotDB or {}
+  local db = CharacterSnapshotDB
+  if event == "PLAYER_ENTERING_WORLD" then
+    farewell = nil
+    if isLogin then db.loginAt = GetServerTime() end
+    return
+  end
+  local one, why = tryLast()
+  if event == "PLAYER_LEAVING_WORLD" then
+    farewell = { one = one, why = why }
+    return
+  end
+  local first = farewell or { why = "no event" }
+  local best = first.one or one
+  -- To find mistakes: what happened at the last end.
+  db.ending = { at = GetServerTime(), leaving = first.why, logout = why }
+  if best then
+    db.snapshots = db.snapshots or {}
+    db.snapshots[best.name] = best.text
   end
 end)
 

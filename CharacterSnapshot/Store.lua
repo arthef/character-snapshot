@@ -105,17 +105,13 @@ function ns.store(automatic, finished)
   worker:Show()
 end
 
--- Stores the character at once, only as a saved variable, because the game is about to write those and then ends or reloads.
-function ns.storeNow()
-  steps, running = {}, nil
-  local work = {}
-  ns.collect(function(step) work[#work + 1] = step end, function(name, _, text)
-    -- While the game shuts down it may have forgotten the character already. Then the last snapshot is the better one.
-    if name:sub(1, 1) == "?" then return end
-    CharacterSnapshotDB.snapshots = CharacterSnapshotDB.snapshots or {}
-    CharacterSnapshotDB.snapshots[name] = text
-  end, { automatic = true, atLogout = true, loginAt = CharacterSnapshotDB.loginAt, watch = CharacterSnapshotDB.watch })
-  for _, step in ipairs(work) do pcall(step) end
+-- Reads the character at once, for the end of the game, when there are no more frames. Gives its name and the JSON.
+function ns.readNow()
+  local work, who, all = {}, nil, nil
+  ns.collect(function(step) work[#work + 1] = step end, function(name, _, text) who, all = name, text end,
+    { automatic = true, atLogout = true, loginAt = CharacterSnapshotDB.loginAt, watch = CharacterSnapshotDB.watch })
+  for _, step in ipairs(work) do step() end
+  return who, all
 end
 
 ns.canLog = C_Log ~= nil and C_Log.LogMessage ~= nil
