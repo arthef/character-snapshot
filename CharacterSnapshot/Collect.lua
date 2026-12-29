@@ -43,12 +43,13 @@ local function isRed(color)
   return r > 0.9 and g < 0.2 and b < 0.2
 end
 
--- The lines of a tooltip, and those in red: what this character lacks to use the item.
+-- The lines of a tooltip, and those in red: what this character lacks to use the item. Nothing while the game is still loading the item.
 local function readTooltip(data)
   if type(data) ~= "table" or type(data.lines) ~= "table" then return nil end
   local lines, lacks = {}, {}
   for _, line in ipairs(data.lines) do
     local left, right = plain(line.leftText), plain(line.rightText)
+    if left and left == RETRIEVING_ITEM_INFO then return nil end
     if left or right then
       lines[#lines + 1] = left and right and (left .. "  " .. right) or left or right
     end
@@ -411,7 +412,8 @@ local function look(tooltip, data)
   if type(link) ~= "string" then return end
   -- The game builds a tooltip again and again while it is open.
   if looked[1] and looked[1].link == link then
-    looked[1].at = GetServerTime()
+    -- The first one may only say that the game is still loading the item.
+    looked[1].at, looked[1].data = GetServerTime(), data
     return
   end
   local id = call(C_Item.GetItemInfoInstant, link)
@@ -431,6 +433,7 @@ local function lookedAt()
   local all = {}
   for _, seen in ipairs(looked) do
     local item = readItem(seen.link, seen.data)
+    if item and item.slot and not item.tooltip then item = readItem(seen.link, call(C_TooltipInfo.GetHyperlink, seen.link)) end
     if item then
       item.at, item.asked, item.prices = seen.at, seen.asked, prices(item.id, seen.link)
       all[#all + 1] = item
@@ -581,6 +584,7 @@ function ns.load()
   for _, bank in pairs(banks()) do
     eachInBank(bank, function(one) check((call(C_Item.GetItemInfoInstant, one[1]))) end)
   end
+  for _, seen in ipairs(looked) do check((call(C_Item.GetItemInfoInstant, seen.link))) end
   if window then eachOffered(function(_, _, _, _, item) check(item) end) end
   eachQuest(function(info)
     local id = info.questID

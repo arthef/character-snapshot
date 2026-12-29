@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+- Fixed: an item you pointed at could be stored with "Retrieving item information" as its tooltip, and as if your character could not use it.
+
 ## 1.2.0
 
 - Stores soon after a quest giver shows a quest, and after you point at an item you do not have.

@@ -6,7 +6,7 @@
 
 **Main category:** Data Export, if the form has it, and otherwise Miscellaneous. **License:** MIT. **Logo:** `logo.png`. **Source:** https://github.com/arthef/character-snapshot
 
-**File:** `CharacterSnapshot-1.2.0.zip`, type Release, game version WoW Forever. **Changelog:** the part for 1.2.0 in `CHANGELOG.md`.
+**File:** `CharacterSnapshot-1.2.1.zip`, type Release, game version WoW Forever. **Changelog:** the part for 1.2.1 in `CHANGELOG.md`.
 
 ## Description
 
