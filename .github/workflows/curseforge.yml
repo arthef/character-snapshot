@@ -1,0 +1,42 @@
+# Sends the zip of a new GitHub release to CurseForge. It uses no code of others, only tools that GitHub's machines have.
+# It needs the secret CURSEFORGE_TOKEN: a token from https://authors.curseforge.com/#/settings/api-tokens
+name: CurseForge
+
+on:
+  release:
+    types: [published]
+  # By hand it only checks the token, the zip, and the game version, unless `upload` is set.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to use, such as v1.2.3
+        required: true
+      upload:
+        description: Really upload it
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    # Never at the same time, so that nothing is uploaded twice.
+    concurrency: curseforge
+    steps:
+      - name: Get the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          gh release download "$TAG" --pattern 'CharacterSnapshot-*.zip'
+          gh release view "$TAG" --json body,isPrerelease > release.json
+          gh api "repos/$GH_REPO/contents/publishing/curseforge.py" -H 'Accept: application/vnd.github.raw' > curseforge.py
+          test "$(ls CharacterSnapshot-*.zip)" = "CharacterSnapshot-${TAG#v}.zip"
+      - name: Send it to CurseForge
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          UPLOAD: ${{ github.event_name == 'release' || inputs.upload }}
+        run: python3 curseforge.py CharacterSnapshot-*.zip release.json
